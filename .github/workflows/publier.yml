@@ -51,7 +51,7 @@ jobs:
       - name: Assembler l'archive
         run: |
           mkdir -p sortie mikrotik-tickets
-          cp target/x86_64-unknown-linux-musl/release/mikrotik-tickets installer.sh static/icone.svg README.md mikrotik-tickets/
+          cp target/x86_64-unknown-linux-musl/release/mikrotik-tickets installer.sh static/icone.svg README.md LICENSE mikrotik-tickets/
           ./mikrotik-tickets/mikrotik-tickets --aide
           tar czf sortie/mikrotik-tickets-linux-x86_64.tar.gz mikrotik-tickets
       - uses: actions/upload-artifact@v7
