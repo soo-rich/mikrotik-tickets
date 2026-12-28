@@ -12,7 +12,7 @@ pub fn argent(montant: impl Display, monnaie: &str) -> String {
     let chiffres = montant.trim_start_matches('-');
     let mut texte = String::from(if chiffres == montant { "" } else { "-" });
     for (i, c) in chiffres.chars().enumerate() {
-        if i > 0 && (chiffres.len() - i) % 3 == 0 {
+        if i > 0 && (chiffres.len() - i).is_multiple_of(3) {
             texte.push('\u{a0}'); // espace insécable
         }
         texte.push(c);
