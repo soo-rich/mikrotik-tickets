@@ -2,9 +2,24 @@
 
 Crée, imprime et suit les tickets d'un hotspot MikroTik. Remplace Mikhmon, sans PHP.
 
+## Installer
+
+Télécharge le fichier de ton système dans **Releases** :
+
+| Système | Fichier | Installation |
+|---|---|---|
+| Windows 10/11 | `mikrotik-tickets-windows-x86_64.exe` | Double-clic. Garde la fenêtre noire ouverte : la fermer arrête l'application. |
+| Linux | `mikrotik-tickets-linux-x86_64.tar.gz` | Extrais l'archive, puis lance `./installer.sh`. |
+| Android 8 ou plus | `mikrotik-tickets-android.apk` | Ouvre le fichier et autorise l'installation. |
+
+- Windows affiche un avertissement, car le programme n'a pas de signature payante :
+  « Informations complémentaires » puis « Exécuter quand même ».
+- Chaque appareil a sa propre base : les routeurs ajoutés sur le PC n'apparaissent pas sur le téléphone.
+- Désinstaller l'appli Android efface sa base. Une mise à jour la conserve.
+
 ## Utiliser
 
-Ouvre **Tickets hotspot** dans le menu des applications. L'application reste active après
+Sous Linux, ouvre **Tickets hotspot** dans le menu des applications. L'application reste active après
 la fermeture de la fenêtre ; pour l'arrêter : `pkill mikrotik-tickets`.
 
 Après une modification du code, relance `./installer.sh` (puis `pkill mikrotik-tickets`
@@ -19,7 +34,8 @@ mikrotik-tickets mot-de-passe                         # mot de passe oublié
 
 ## Données
 
-Tout est dans `~/.local/share/mikrotik-tickets/donnees.db` : c'est le fichier à sauvegarder.
+Tout est dans un seul fichier, à sauvegarder : `~/.local/share/mikrotik-tickets/donnees.db`
+(sous Windows, `%LOCALAPPDATA%\mikrotik-tickets\donnees.db`).
 Il contient les mots de passe des routeurs en clair (l'application doit les envoyer au
 routeur) ; il n'est lisible que par ton compte. Ne le partage pas.
 
@@ -32,6 +48,27 @@ routeur) ; il n'est lisible que par ton compte. Ne le partage pas.
 - Toutes les 5 minutes, un autre script bloque les comptes expirés, sans les supprimer.
 - RouterOS 7.24 met environ 30 s à renvoyer un script `on-login` : l'application en garde
   une copie. Après une modification dans Winbox, utilise « Relire sur le routeur ».
+
+## Publier une version
+
+GitHub Actions (`.github/workflows/publier.yml`) teste et fabrique les trois programmes à chaque
+envoi sur `main`. Pour les publier dans Releases :
+
+1. Change `version` dans `Cargo.toml`, lance `cargo build`, puis enregistre `Cargo.toml` et `Cargo.lock` dans Git.
+2. Envoie une étiquette du même numéro : `git tag v0.2.0 && git push origin main v0.2.0`.
+
+Une seule fois, il faut donner à GitHub la clé qui signe l'APK, dans
+**Settings → Secrets and variables → Actions** :
+
+- `ANDROID_CLE` : le résultat de `base64 -w0 cle.p12`
+- `ANDROID_CLE_MOT_DE_PASSE` : son mot de passe
+
+Garde une copie de cette clé : sans elle, Android refuse les mises à jour de l'appli.
+
+## Appli Android
+
+Le téléphone fait tourner le même programme Rust (`android/natif`), affiché par un petit
+écran Java (`android/app`). Pour fabriquer l'APK : `android/construire.sh`.
 
 ## Apprendre avec ce code
 
