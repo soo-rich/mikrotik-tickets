@@ -1,0 +1,14 @@
+[package]
+name = "tickets-android"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow = "1.0.105"
+jni = "0.21.1"
+mikrotik-tickets = { path = "../.." }
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "net"] }

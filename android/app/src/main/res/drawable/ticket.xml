@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Même dessin que static/icone.svg, réduit pour la zone visible d'une icône Android. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="22" android:translateY="22">
+        <path android:fillColor="#ffffff" android:pathData="M12,20h40v8a4,4 0 0,0 0,8v8H12v-8a4,4 0 0,0 0,-8z" />
+        <path android:strokeColor="@color/vert" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M23,30a13,13 0 0,1 18,0" />
+        <path android:strokeColor="@color/vert" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M27.5,34.5a6.5,6.5 0 0,1 9,0" />
+        <path android:fillColor="@color/vert" android:pathData="M30,39a2,2 0 1,0 4,0a2,2 0 1,0 -4,0z" />
+    </group>
+</vector>

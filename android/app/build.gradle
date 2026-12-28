@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+// La version est écrite à un seul endroit : le Cargo.toml du projet.
+def version = (rootProject.file('../Cargo.toml').text =~ /(?m)^version = "(\d+)\.(\d+)\.(\d+)"/)[0]
+def cle = System.getenv('ANDROID_CLE_FICHIER')
+
+android {
+    namespace = 'io.github.soorich.tickets'
+    compileSdk = 36
+    buildToolsVersion = '36.0.0'
+
+    defaultConfig {
+        applicationId = 'io.github.soorich.tickets'
+        minSdk = 26
+        targetSdk = 36
+        versionName = "${version[1]}.${version[2]}.${version[3]}"
+        // Android n'accepte une mise à jour que si ce nombre augmente.
+        versionCode = (version[1] as int) * 10000 + (version[2] as int) * 100 + (version[3] as int)
+    }
+    signingConfigs {
+        if (cle) {
+            publication {
+                storeFile = file(cle)
+                storePassword = System.getenv('ANDROID_CLE_MOT_DE_PASSE')
+                keyAlias = 'tickets'
+                keyPassword = System.getenv('ANDROID_CLE_MOT_DE_PASSE')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // Sans la vraie clé, l'APK sert seulement à essayer.
+            signingConfig = cle ? signingConfigs.publication : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}

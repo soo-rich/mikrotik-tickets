@@ -61,7 +61,11 @@ for (const champ of document.querySelectorAll("[data-filtre]")) {
   champ.addEventListener("keydown", (e) => e.key === "Enter" && e.preventDefault());
 }
 
-document.querySelector("[data-imprimer]")?.addEventListener("click", () => print());
+// Dans l'appli Android, print() n'existe pas : l'appli fournit sa propre impression.
+document.querySelector("[data-imprimer]")?.addEventListener("click", () => {
+  if (window.AppAndroid) AppAndroid.imprimer();
+  else print();
+});
 document.querySelector("[data-retour]")?.addEventListener("click", () => history.back());
 
 // Met à jour les ventes en arrière-plan, puis recharge la page.

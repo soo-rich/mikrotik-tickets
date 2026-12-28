@@ -3,3 +3,13 @@
 # Bases locales : elles contiennent les mots de passe des routeurs.
 *.db
 *.db-*
+
+# Android
+/android/.gradle
+/android/.kotlin
+/android/build
+/android/app/build
+/android/app/src/main/jniLibs
+local.properties
+*.jks
+*.keystore

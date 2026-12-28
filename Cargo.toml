@@ -3,6 +3,9 @@ name = "mikrotik-tickets"
 version = "0.1.0"
 edition = "2024"
 
+[workspace]
+members = ["android/natif"]
+
 [dependencies]
 anyhow = "1.0.105"
 argon2 = "0.6.0"
@@ -16,3 +19,7 @@ rand = "0.10.5"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "signal", "sync"] }
+
+[profile.release]
+lto = "thin"
+strip = true
