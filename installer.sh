@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# Compile l'application et l'ajoute au menu, pour l'utilisateur actuel seulement.
+# Ajoute l'application au menu, pour l'utilisateur actuel seulement.
+# Dans l'archive téléchargée, le programme est déjà là ; dans le code source, on le compile.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-cargo build --release
+if [ -f Cargo.toml ]; then
+  cargo build --release
+  programme=target/release/mikrotik-tickets icone=static/icone.svg
+else
+  programme=mikrotik-tickets icone=icone.svg
+fi
 binaire="$HOME/.local/bin/mikrotik-tickets"
 donnees="${XDG_DATA_HOME:-$HOME/.local/share}"
-install -Dm755 target/release/mikrotik-tickets "$binaire"
-install -Dm644 static/icone.svg "$donnees/icons/hicolor/scalable/apps/mikrotik-tickets.svg"
+install -Dm755 "$programme" "$binaire"
+install -Dm644 "$icone" "$donnees/icons/hicolor/scalable/apps/mikrotik-tickets.svg"
 mkdir -p "$donnees/applications"
 cat > "$donnees/applications/mikrotik-tickets.desktop" <<FIN
 [Desktop Entry]

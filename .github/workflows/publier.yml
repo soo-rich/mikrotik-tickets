@@ -1,0 +1,142 @@
+# À chaque envoi sur main : tests, puis fabrication des programmes (onglet Actions → Artifacts).
+# À chaque étiquette « v1.2.3 » : la même chose, puis publication dans Releases.
+name: Tests et publication
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verifier:
+    name: Vérifications
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: L'étiquette correspond à la version de Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "mikrotik-tickets") | .version')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Étiquette $GITHUB_REF_NAME, mais Cargo.toml indique $version"
+            exit 1
+          fi
+      - run: rustup component add clippy
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Préparer la compilation statique
+        run: |
+          rustup target add x86_64-unknown-linux-musl
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+      - run: cargo test --locked --target x86_64-unknown-linux-musl
+      - run: cargo build --locked --release --target x86_64-unknown-linux-musl
+      - name: Assembler l'archive
+        run: |
+          mkdir -p sortie mikrotik-tickets
+          cp target/x86_64-unknown-linux-musl/release/mikrotik-tickets installer.sh static/icone.svg README.md mikrotik-tickets/
+          ./mikrotik-tickets/mikrotik-tickets --aide
+          tar czf sortie/mikrotik-tickets-linux-x86_64.tar.gz mikrotik-tickets
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: sortie/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    env:
+      # Un seul fichier, sans « Visual C++ Redistributable » à installer.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Vérifier et nommer le programme
+        shell: bash
+        run: |
+          mkdir sortie
+          cp target/release/mikrotik-tickets.exe sortie/mikrotik-tickets-windows-x86_64.exe
+          ./sortie/mikrotik-tickets-windows-x86_64.exe --aide
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: sortie/*
+          if-no-files-found: error
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - name: Compiler et signer
+        env:
+          CLE: ${{ secrets.ANDROID_CLE }}
+          ANDROID_CLE_MOT_DE_PASSE: ${{ secrets.ANDROID_CLE_MOT_DE_PASSE }}
+        run: |
+          nom=mikrotik-tickets-android.apk
+          if [ -n "$CLE" ]; then
+            export ANDROID_CLE_FICHIER="$RUNNER_TEMP/cle.p12"
+            trap 'rm -f "$ANDROID_CLE_FICHIER"' EXIT
+            base64 -d <<< "$CLE" > "$ANDROID_CLE_FICHIER"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "::error::Ajoute les secrets ANDROID_CLE et ANDROID_CLE_MOT_DE_PASSE avant de publier (voir README)."
+            exit 1
+          else
+            echo "::warning::Pas de clé de signature : cet APK sert seulement à essayer."
+            nom=mikrotik-tickets-android-essai.apk
+          fi
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          [ -d "$ANDROID_NDK_HOME" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"
+          android/construire.sh
+          mkdir sortie
+          cp android/app/build/outputs/apk/release/app-release.apk "sortie/$nom"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "sortie/$nom"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: sortie/*
+          if-no-files-found: error
+
+  publier:
+    name: Publication
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [verifier, linux, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: sortie
+          merge-multiple: true
+      - name: Créer la publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd sortie
+          sha256sum -- * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes -- *
