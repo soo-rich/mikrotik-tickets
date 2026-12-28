@@ -1,1 +1,5 @@
 /target
+
+# Bases locales : elles contiennent les mots de passe des routeurs.
+*.db
+*.db-*
