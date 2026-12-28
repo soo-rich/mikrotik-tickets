@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide d’utilisation · Guichet WiFi</title>
+  <meta name="description" content="Installer Guichet WiFi, ajouter un routeur MikroTik, créer, imprimer et envoyer des tickets, suivre les ventes et résoudre les problèmes.">
+  <link rel="canonical" href="https://soo-rich.github.io/mikrotik-tickets/guide.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Guide d’utilisation · Guichet WiFi">
+  <meta property="og:description" content="Installer Guichet WiFi, ajouter un routeur MikroTik, créer, imprimer et envoyer des tickets, suivre les ventes et résoudre les problèmes.">
+  <meta property="og:url" content="https://soo-rich.github.io/mikrotik-tickets/guide.html">
+  <meta property="og:image" content="https://soo-rich.github.io/mikrotik-tickets/images/partage.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#ffd447">
+  <link rel="icon" href="icone.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="sauter" href="#contenu">Aller au contenu</a>
+<header class="guide-tete">
+<div class="large tete">
+  <a class="marque" href="./"><img src="icone.svg" alt="" width="34" height="34">Guichet WiFi</a>
+  <nav aria-label="Menu"><a href="guide.html" aria-current="page">Guide</a><a href="./#telecharger">Télécharger</a><a href="https://github.com/soo-rich/mikrotik-tickets">GitHub</a></nav>
+</div>
+  <div class="large"><div class="texte"><h1>Guide d’utilisation</h1><p>Suivez les chapitres dans l’ordre pour vendre votre premier ticket, ou allez directement à celui qu’il vous faut.</p></div></div>
+</header>
+<main id="contenu" class="large guide">
+<details class="sommaire" open><summary>Sommaire</summary><ol><li><a href="#preparer">Préparer le routeur</a></li><li><a href="#installer">Installer l’application</a></li><li><a href="#routeur">Ajouter votre routeur</a></li><li><a href="#profil">Créer un profil</a></li><li><a href="#generer">Créer des tickets</a></li><li><a href="#imprimer">Imprimer</a></li><li><a href="#envoyer">Envoyer un ticket au client</a></li><li><a href="#suivre">Suivre les ventes et les clients</a></li><li><a href="#telephone">Utiliser le PC depuis un téléphone</a></li><li><a href="#sauvegarder">Sauvegarder</a></li><li><a href="#mot-de-passe">Mot de passe oublié</a></li><li><a href="#mikhmon">Venir de Mikhmon</a></li><li><a href="#problemes">Résoudre un problème</a></li></ol></details>
+<div class="chapitres">
+<section id="preparer">
+<h2>Préparer le routeur</h2>
+<p>Votre hotspot MikroTik doit déjà fonctionner. Guichet WiFi se connecte au routeur par son <b>API</b>, qu’il faut activer. Ouvrez un terminal dans Winbox et tapez cette ligne, en remplaçant l’adresse par celle de votre réseau :</p>
+<pre><code>/ip service set api disabled=no address=192.168.88.0/24</code></pre>
+<p class="attention"><b>N’ouvrez jamais l’API sur Internet.</b> Cette connexion n’est pas chiffrée. L’adresse à la fin de la commande la limite à votre réseau.</p>
+</section>
+<section id="installer">
+<h2>Installer l’application</h2>
+<h3>Windows</h3><ol><li><a href="https://github.com/soo-rich/mikrotik-tickets/releases/latest/download/mikrotik-tickets-windows-x86_64.exe">Téléchargez le fichier</a>, puis double-cliquez dessus.</li><li>Si Windows affiche un avertissement, cliquez sur <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b>.</li><li>Gardez la fenêtre noire ouverte : la fermer arrête l’application.</li></ol>
+<h3>Android</h3><ol><li><a href="https://github.com/soo-rich/mikrotik-tickets/releases/latest/download/mikrotik-tickets-android.apk">Téléchargez le fichier</a> sur le téléphone et ouvrez-le.</li><li>Autorisez l’installation quand Android le demande.</li></ol>
+<h3>Linux</h3><ol><li><a href="https://github.com/soo-rich/mikrotik-tickets/releases/latest/download/mikrotik-tickets-linux-x86_64.tar.gz">Téléchargez l’archive</a> et extrayez-la.</li><li>Dans le dossier obtenu, lancez <code>./installer.sh</code>.</li><li>Ouvrez <b>Guichet WiFi</b> dans le menu des applications.</li></ol>
+<p><b>Mettre à jour :</b> installez la nouvelle version par-dessus l’ancienne, vos données restent. Sur Android, ne désinstallez pas l’application, car cela efface sa base.</p>
+</section>
+<section id="routeur">
+<h2>Ajouter votre routeur</h2>
+<p>Au premier lancement, choisissez le nom et le mot de passe qui protégeront l’application. Ensuite, cliquez sur <b>Ajouter un routeur</b>.</p>
+<figure><img class="ecran" src="images/routeur-nouveau.webp" width="1800" height="1125" alt="Formulaire pour ajouter un routeur" loading=lazy></figure>
+<ul><li><b>Adresse IP :</b> celle que vous utilisez dans Winbox, par exemple <code>192.168.88.1</code>.</li><li><b>Utilisateur et mot de passe API :</b> un compte du routeur qui a accès à l’API.</li><li><b>Adresse de la page de connexion :</b> celle que voient vos clients. Elle est imprimée sur les tickets et nécessaire pour le QR code.</li></ul>
+<p>Le routeur doit passer à « En ligne ». Ouvrez-le pour entrer dans sa session.</p>
+</section>
+<section id="profil">
+<h2>Créer un profil</h2>
+<p>Un profil est un type de ticket : sa durée, son débit et son prix. Dans <b>Profils</b>, cliquez sur <b>Nouveau profil</b>.</p>
+<figure><img class="ecran" src="images/profil-nouveau.webp" width="1800" height="1125" alt="Formulaire de création d’un profil" loading=lazy></figure>
+<ul><li><b>Durée de validité :</b> écrivez par exemple « 24 heures » ou « 7 jours ». Elle commence à la première connexion du client.</li><li><b>Débit maximal :</b> par exemple « 2 Mbit/s ».</li><li><b>Appareils par ticket :</b> 1 pour éviter le partage.</li></ul>
+<p class="attention">Si la page <b>Profils</b> indique que le contrôle des expirations n’est pas installé, cliquez sur <b>Activer</b>. Sans lui, les tickets expirés ne sont pas bloqués.</p>
+</section>
+<section id="generer">
+<h2>Créer des tickets</h2>
+<ol><li>Ouvrez <b>Générer</b> et choisissez le nombre de tickets, puis le profil.</li><li>Choisissez <b>Code unique</b>, plus simple pour le client, ou <b>Nom + mot de passe</b>.</li><li>Vérifiez la valeur du lot, puis cliquez sur <b>Générer</b>.</li></ol>
+<figure><img class="ecran" src="images/generer.webp" width="1800" height="1125" alt="Page Générer : choix à gauche, aperçu des tickets à droite" loading=lazy></figure>
+<p>Les codes sont créés directement sur le routeur. Pour votre premier essai, créez <b>un seul ticket</b> et connectez un téléphone avec.</p>
+</section>
+<section id="imprimer">
+<h2>Imprimer</h2>
+<p>Juste après la création, cliquez sur <b>Imprimer</b>. Pour imprimer plus tard, cochez des tickets dans <b>Tickets</b>, ou ouvrez le menu à trois points puis <b>Imprimer par lot</b>.</p>
+<p>L’apparence se règle dans <b>Modèles</b> : format, couleur, titre, texte du bas et QR code.</p>
+<figure><img class="ecran" src="images/modeles.webp" width="1800" height="1125" alt="Page Modèles avec l’aperçu du ticket et de la page" loading=lazy></figure>
+<p>Si les couleurs ne sortent pas, cochez <b>Graphiques d’arrière-plan</b> dans la fenêtre d’impression.</p>
+</section>
+<section id="envoyer">
+<h2>Envoyer un ticket au client</h2>
+<ol><li>Sur le téléphone, ouvrez <b>Tickets</b> et touchez un ticket disponible.</li><li>Touchez <b>Envoyer au client</b>, puis choisissez WhatsApp, SMS ou une autre application.</li></ol>
+<figure><img class="tel petit-tel" src="images/m-ticket.webp" width="720" height="1465" alt="Fiche d’un ticket avec le bouton Envoyer au client" loading=lazy></figure>
+</section>
+<section id="suivre">
+<h2>Suivre les ventes et les clients</h2>
+<p>Une vente est comptée quand un client utilise son ticket <b>pour la première fois</b>, pas quand vous créez le ticket.</p>
+<ul><li><b>Accueil :</b> ventes du jour, état du routeur et stock de tickets.</li><li><b>Ventes :</b> par jour, semaine ou mois. <b>Exporter</b> crée un fichier pour votre tableur.</li><li><b>Connectés :</b> temps restant et données utilisées. <b>Déconnecter</b> demande un deuxième clic.</li><li><b>Journal :</b> connexions, tickets créés et codes refusés.</li></ul>
+<figure><img class="ecran" src="images/connectes.webp" width="1800" height="1125" alt="Liste des clients connectés avec leur temps restant" loading=lazy></figure>
+</section>
+<section id="telephone">
+<h2>Utiliser le PC depuis un téléphone</h2>
+<p>Sans installer l’application Android, vous pouvez ouvrir celle du PC depuis le navigateur d’un téléphone :</p>
+<ol><li>Sur le PC, ouvrez <b>Paramètres</b> et cochez <b>Autoriser les autres appareils du réseau</b>.</li><li>Sur le téléphone, connecté au même réseau, ouvrez l’adresse affichée.</li></ol>
+<p class="attention">Cette connexion n’est pas chiffrée : évitez le Wi-Fi de vos clients.</p>
+</section>
+<section id="sauvegarder">
+<h2>Sauvegarder</h2>
+<p>Dans <b>Paramètres</b>, <b>Sauvegarder</b> crée un fichier avec vos routeurs, profils et modèles. <b>Restaurer</b> le relit, sur le même appareil ou sur un autre.</p>
+<p>Ce fichier ne contient pas les ventes. Pour tout garder sur PC, fermez l’application et copiez sa base :</p>
+<ul><li>Windows : <code>%LOCALAPPDATA%\mikrotik-tickets\donnees.db</code></li><li>Linux : <code>~/.local/share/mikrotik-tickets/donnees.db</code></li></ul>
+<p class="attention">Ces deux fichiers contiennent les mots de passe de vos routeurs. Ne les partagez pas.</p>
+</section>
+<section id="mot-de-passe">
+<h2>Mot de passe oublié</h2>
+<div class="defile"><table><thead><tr><th scope="col">Système</th><th scope="col">Que faire</th></tr></thead><tbody>
+<tr><th scope="row">Windows</th><td>Dans le dossier du fichier, clic droit, <b>Ouvrir dans le terminal</b>, puis :<br><code>.\mikrotik-tickets-windows-x86_64.exe mot-de-passe</code></td></tr>
+<tr><th scope="row">Linux</th><td>Dans un terminal : <code>mikrotik-tickets mot-de-passe</code></td></tr>
+<tr><th scope="row">Android</th><td>Dans les réglages du téléphone, effacez les données de l’application, puis restaurez votre sauvegarde. Sans sauvegarde, il faudra ajouter à nouveau vos routeurs.</td></tr></tbody></table></div>
+<p>Le nom d’utilisateur est <code>admin</code>, sauf si vous en avez choisi un autre. Vos tickets ne sont pas effacés : ils sont sur le routeur.</p>
+</section>
+<section id="mikhmon">
+<h2>Venir de Mikhmon</h2>
+<p>Vos tickets et profils sont déjà sur le routeur : ajoutez-le et vous les retrouverez. Vous pouvez aussi reprendre la configuration et l’historique, sous Windows ou Linux :</p>
+<pre><code>mikrotik-tickets importer &lt;dossier mikhmon&gt;
+mikrotik-tickets importer-ventes &lt;fichier.csv&gt; &lt;nom du routeur&gt;</code></pre>
+<p>Sous Windows, remplacez <code>mikrotik-tickets</code> par <code>.\mikrotik-tickets-windows-x86_64.exe</code>. Les deux programmes peuvent servir en même temps.</p>
+</section>
+<section id="problemes">
+<h2>Résoudre un problème</h2>
+<div class="defile"><table><thead><tr><th scope="col">Ce que vous voyez</th><th scope="col">À vérifier</th></tr></thead><tbody>
+<tr><th scope="row">« Routeur injoignable » ou « Hors ligne »</th><td>L’adresse du routeur, votre connexion à son réseau, et <a href="#preparer">l’activation de l’API</a>.</td></tr>
+<tr><th scope="row">« Le routeur refuse la connexion »</th><td>Le nom et le mot de passe du compte API, et son droit d’utiliser l’API.</td></tr>
+<tr><th scope="row">Un ticket expiré fonctionne encore</th><td>Le contrôle des expirations dans <a href="#profil">Profils</a>. Il passe toutes les 5 minutes.</td></tr>
+<tr><th scope="row">Un prix manque</th><td>Dans <b>Profils</b>, ouvrez le menu du profil et choisissez <b>Lire et modifier</b>. Cela peut prendre 30 secondes.</td></tr>
+<tr><th scope="row">Le QR code n’apparaît pas</th><td>L’<a href="#routeur">adresse de la page de connexion</a> du routeur doit être remplie.</td></tr>
+<tr><th scope="row">L’application vous déconnecte</th><td>Elle le fait après 30 minutes sans activité. Changez ce délai dans <b>Paramètres</b>.</td></tr></tbody></table></div>
+<p>Toujours bloqué ? <a href="https://github.com/soo-rich/mikrotik-tickets/issues">Décrivez le problème sur GitHub</a>, avec votre système et la version de RouterOS. N’y mettez jamais de mot de passe ni de sauvegarde.</p>
+</section>
+</div>
+</main>
+<footer class="pied"><div class="large">
+  <p>Guichet WiFi, logiciel libre sous licence MIT.<br>Projet indépendant, sans lien avec MikroTik.</p>
+  <nav aria-label="Liens"><a href="guide.html">Guide</a><a href="https://github.com/soo-rich/mikrotik-tickets">Code source</a><a href="https://github.com/soo-rich/mikrotik-tickets/issues">Signaler un problème</a></nav>
+</div></footer>
+</body>
+</html>

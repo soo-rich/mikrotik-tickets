@@ -5,17 +5,23 @@ Créez, imprimez et suivez les tickets d'un hotspot MikroTik, depuis un PC ou un
 Guichet WiFi est écrit en Rust et peut remplacer Mikhmon : il garde le même format de tickets et de
 ventes, sans PHP ni serveur à installer. L'application est en français.
 
+**[Site](https://soo-rich.github.io/mikrotik-tickets/) · [Guide d'utilisation](https://soo-rich.github.io/mikrotik-tickets/guide.html) · [Télécharger](https://github.com/soo-rich/mikrotik-tickets/releases/latest)**
+
 *[English] Guichet WiFi creates, prints and tracks MikroTik hotspot vouchers on Windows, Linux and
 Android. The interface is in French only for now.*
 
-![Accueil sur PC : ventes du jour, état du routeur et clients connectés](docs/images/accueil.png)
+![Accueil sur PC : ventes du jour, état du routeur et clients connectés](docs/images/accueil.webp)
 
 <details>
 <summary>Voir la création de tickets et l'application sur téléphone</summary>
 
-![Création de tickets sur PC](docs/images/generer.png)
+![Création de tickets sur PC](docs/images/generer.webp)
 
-![Accueil, création et envoi d'un ticket sur téléphone](docs/images/telephone.png)
+<p>
+<img src="docs/images/m-accueil.webp" width="240" alt="Accueil sur téléphone">
+<img src="docs/images/m-generer.webp" width="240" alt="Création de tickets sur téléphone">
+<img src="docs/images/m-ticket.webp" width="240" alt="Envoi d'un ticket sur téléphone">
+</p>
 
 </details>
 
@@ -144,21 +150,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 | `src/web/` | Pages et actions. La macro `page!` relie une structure Rust à ses deux dessins. |
 | `templates/bureau/`, `templates/mobile/` | Dessin pour PC et pour téléphone ; `commun/` contient les morceaux partagés |
 | `static/` | Styles, polices et JavaScript |
+| `docs/` | Site et guide d'utilisation, publiés avec GitHub Pages |
 | `android/` | Application Android : le même programme Rust, affiché par un petit écran Java |
-
-Pour découvrir le code : `codes.rs` → `duree.rs` → `routeros.rs` → `hotspot.rs` →
-`preferences.rs` → `base.rs` → `web/`.
-
-<details>
-<summary>Exercices pour apprendre Rust avec ce projet</summary>
-
-1. `codes.rs` : ajouter un style « majuscules et minuscules », avec son test.
-2. `duree.rs` : afficher « 1 h 30 » à la place de « 1 heure 30 min ».
-3. `preferences.rs` et `tickets.css` : ajouter une cinquième couleur de ticket.
-4. `web/ventes.rs` : ajouter le total par année.
-5. Ajouter une page qui liste les appareils (`/ip/hotspot/host`).
-
-</details>
 
 <details>
 <summary>Fabriquer l'APK et publier une version</summary>
