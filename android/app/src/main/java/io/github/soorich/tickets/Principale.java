@@ -15,6 +15,7 @@ import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -32,6 +33,7 @@ import java.net.URL;
 /** Lance le programme Rust dans le téléphone et affiche ses pages. */
 public class Principale extends Activity {
     private static final int ENREGISTRER = 1;
+    private static final int CHOISIR = 2;
 
     static {
         System.loadLibrary("tickets_android");
@@ -43,6 +45,7 @@ public class Principale extends Activity {
     private WebView page;
     private String adresse;
     private String aTelecharger;
+    private ValueCallback<Uri[]> fichierAttendu;
 
     @Override
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -63,8 +66,19 @@ public class Principale extends Activity {
         page.getSettings().setAllowFileAccess(false);
         page.getSettings().setAllowContentAccess(false);
         page.addJavascriptInterface(new Pont(), "AppAndroid");
-        // Nécessaire pour les questions « Supprimer ? » (confirm).
-        page.setWebChromeClient(new WebChromeClient());
+        page.setWebChromeClient(new WebChromeClient() {
+            /** Bouton « Restaurer » : laisse choisir le fichier de sauvegarde. */
+            @Override
+            public boolean onShowFileChooser(
+                    WebView vue, ValueCallback<Uri[]> reponse, FileChooserParams parametres) {
+                if (fichierAttendu != null) fichierAttendu.onReceiveValue(null);
+                fichierAttendu = reponse;
+                // Certains téléphones ne reconnaissent pas le type des fichiers .json.
+                ouvrir(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CHOISIR);
+                return true;
+            }
+        });
         page.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView vue, WebResourceRequest demande) {
@@ -76,10 +90,12 @@ public class Principale extends Activity {
         });
         page.setDownloadListener((url, agent, disposition, type, taille) -> {
             aTelecharger = url;
+            // « text/csv; charset=utf-8 » devient « text/csv ».
+            String genre = type.split(";")[0].trim();
             Intent choix = new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("text/csv")
-                    .putExtra(Intent.EXTRA_TITLE, URLUtil.guessFileName(url, disposition, "text/csv"));
+                    .setType(genre)
+                    .putExtra(Intent.EXTRA_TITLE, URLUtil.guessFileName(url, disposition, genre));
             ouvrir(choix, ENREGISTRER);
         });
 
@@ -105,7 +121,15 @@ public class Principale extends Activity {
             startActivityForResult(intention, code);
         } catch (ActivityNotFoundException e) {
             message("Aucune application ne peut faire cela sur ce téléphone.");
+            if (code == CHOISIR) rendreFichier(null);
         }
+    }
+
+    /** La page attend toujours une réponse, même si rien n'a été choisi. */
+    private void rendreFichier(Uri fichier) {
+        if (fichierAttendu == null) return;
+        fichierAttendu.onReceiveValue(fichier == null ? null : new Uri[] {fichier});
+        fichierAttendu = null;
     }
 
     private void message(String texte) {
@@ -115,6 +139,10 @@ public class Principale extends Activity {
     @Override
     protected void onActivityResult(int code, int resultat, Intent donnees) {
         super.onActivityResult(code, resultat, donnees);
+        if (code == CHOISIR) {
+            rendreFichier(resultat == RESULT_OK && donnees != null ? donnees.getData() : null);
+            return;
+        }
         if (code != ENREGISTRER || resultat != RESULT_OK || donnees == null || aTelecharger == null) return;
         String url = aTelecharger;
         Uri destination = donnees.getData();
@@ -136,7 +164,7 @@ public class Principale extends Activity {
         try {
             connexion.setInstanceFollowRedirects(false);
             connexion.setRequestProperty("Cookie", CookieManager.getInstance().getCookie(url));
-            if (connexion.getResponseCode() != 200) throw new IOException("reconnecte-toi puis réessaie");
+            if (connexion.getResponseCode() != 200) throw new IOException("reconnectez-vous puis réessayez");
             try (InputStream entree = connexion.getInputStream();
                     OutputStream sortie = getContentResolver().openOutputStream(destination, "wt")) {
                 if (sortie == null) throw new IOException("fichier inaccessible");
@@ -163,6 +191,13 @@ public class Principale extends Activity {
 
     /** Ce que les pages peuvent demander à l'appli (voir static/app.js). */
     private class Pont {
+        /** Envoie le code au client par WhatsApp, SMS... */
+        @JavascriptInterface
+        public void partager(String texte) {
+            Intent envoi = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texte);
+            runOnUiThread(() -> ouvrir(Intent.createChooser(envoi, null), -1));
+        }
+
         @JavascriptInterface
         public void imprimer() {
             runOnUiThread(() -> getSystemService(PrintManager.class).print(

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nom">Tickets hotspot</string>
-    <color name="vert">#0f766e</color>
+    <string name="nom">Guichet WiFi</string>
+    <color name="vert">#0b4f3c</color>
     <style name="Theme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorPrimary">@color/vert</item>
         <item name="android:colorAccent">@color/vert</item>
