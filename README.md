@@ -1,4 +1,4 @@
-# Tickets hotspot
+# Guichet WiFi
 
 Crée, imprime et suit les tickets d'un hotspot MikroTik. Remplace Mikhmon, sans PHP.
 
@@ -19,7 +19,7 @@ Télécharge le fichier de ton système dans **Releases** :
 
 ## Utiliser
 
-Sous Linux, ouvre **Tickets hotspot** dans le menu des applications. L'application reste active après
+Sous Linux, ouvre **Guichet WiFi** dans le menu des applications. L'application reste active après
 la fermeture de la fenêtre ; pour l'arrêter : `pkill mikrotik-tickets`.
 
 Après une modification du code, relance `./installer.sh` (puis `pkill mikrotik-tickets`
@@ -72,7 +72,11 @@ Le téléphone fait tourner le même programme Rust (`android/natif`), affiché 
 
 ## Apprendre avec ce code
 
-Ordre de lecture : `codes.rs` → `duree.rs` → `routeros.rs` → `hotspot.rs` → `base.rs` → `web/`.
+Ordre de lecture : `codes.rs` → `duree.rs` → `routeros.rs` → `hotspot.rs` → `preferences.rs` → `base.rs` → `web/`.
+
+Chaque page a une seule structure Rust et deux dessins : `templates/bureau/` pour le PC et
+`templates/mobile/` pour le téléphone (choisi quand le navigateur annonce « Mobile »). Les morceaux
+partagés sont dans `templates/commun/`. La macro `page!` de `web/mod.rs` fait le lien.
 
 Un faux routeur permet d'essayer sans risque :
 
@@ -87,7 +91,7 @@ Idées d'exercices, du plus simple au plus difficile :
 
 1. `codes.rs` : ajouter un style « majuscules et minuscules », avec son test.
 2. `duree.rs` : afficher « 1 h 30 » à la place de « 1 heure 30 min ».
-3. `tickets.css` et `imprimer.html` : créer un quatrième format de ticket.
+3. `preferences.rs` et `tickets.css` : ajouter une cinquième couleur de ticket.
 4. `ventes.rs` : ajouter le total par année.
 5. Ajouter une page qui liste les appareils (`/ip/hotspot/host`).
 

@@ -18,11 +18,11 @@ mkdir -p "$donnees/applications"
 cat > "$donnees/applications/mikrotik-tickets.desktop" <<FIN
 [Desktop Entry]
 Type=Application
-Name=Tickets hotspot
+Name=Guichet WiFi
 Comment=Créer et imprimer les tickets du hotspot MikroTik
 Exec="$binaire" --ouvrir
 Icon=mikrotik-tickets
 Terminal=false
 Categories=Network;Office;
 FIN
-echo "Installé. Cherche « Tickets hotspot » dans le menu des applications."
+echo "Installé. Cherche « Guichet WiFi » dans le menu des applications."
