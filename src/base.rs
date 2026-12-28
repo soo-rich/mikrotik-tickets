@@ -97,14 +97,19 @@ pub struct Base {
 }
 
 impl Base {
-    /// `~/.local/share/mikrotik-tickets/donnees.db`
+    /// Linux : `~/.local/share/mikrotik-tickets/donnees.db`.
+    /// Windows : `%LOCALAPPDATA%\mikrotik-tickets\donnees.db`.
     pub fn chemin_par_defaut() -> Result<PathBuf> {
+        #[cfg(windows)]
+        let dossier =
+            PathBuf::from(std::env::var_os("LOCALAPPDATA").context("variable LOCALAPPDATA absente")?);
+        #[cfg(not(windows))]
         let dossier = match std::env::var_os("XDG_DATA_HOME").filter(|d| !d.is_empty()) {
             Some(dossier) => PathBuf::from(dossier),
             None => PathBuf::from(std::env::var_os("HOME").context("variable HOME absente")?)
                 .join(".local/share"),
         };
-        Ok(dossier.join("mikrotik-tickets/donnees.db"))
+        Ok(dossier.join("mikrotik-tickets").join("donnees.db"))
     }
 
     pub fn ouvrir(chemin: &Path) -> Result<Base> {

@@ -4,15 +4,16 @@ use anyhow::{Context, Result, bail};
 use mikrotik_tickets::{
     base::Base,
     import,
-    web::{self, App},
+    web,
 };
-use std::{net::SocketAddr, path::PathBuf, process::Command};
+use std::{path::PathBuf, process::Command};
 
 const AIDE: &str = "\
 Tickets hotspot pour MikroTik
 
   mikrotik-tickets [--ouvrir] [--port 8090]
-      Lance l'application. --ouvrir affiche aussi la fenêtre.
+      Lance l'application. --ouvrir affiche aussi la fenêtre
+      (toujours le cas sous Windows).
 
   mikrotik-tickets importer <dossier mikhmon>
       Reprend les routeurs et les forfaits de Mikhmon.
@@ -26,8 +27,19 @@ Tickets hotspot pour MikroTik
 Option commune : --base <fichier> pour utiliser une autre base de données.";
 
 fn main() -> Result<()> {
+    let resultat = executer();
+    // Après un double-clic, Windows fermerait la console avant qu'on puisse lire l'erreur.
+    if cfg!(windows) && std::env::args().len() == 1 && let Err(e) = &resultat {
+        eprintln!("Erreur : {e:#}\n\nAppuie sur Entrée pour fermer.");
+        let _ = std::io::stdin().read_line(&mut String::new());
+        std::process::exit(1);
+    }
+    resultat
+}
+
+fn executer() -> Result<()> {
     let mut port: u16 = 8090;
-    let mut ouvrir = false;
+    let mut ouvrir = cfg!(windows);
     let mut chemin: Option<PathBuf> = None;
     let mut mots = Vec::new();
     let mut arguments = std::env::args().skip(1);
@@ -87,29 +99,43 @@ async fn servir(base: Base, port: u16, ouvrir: bool) -> Result<()> {
         }
         Err(e) => return Err(e).with_context(|| format!("le port {port} n'est pas disponible")),
     };
-    println!("Application prête : {adresse}  (Ctrl+C pour arrêter)");
+    println!("Application prête : {adresse}  (ferme ce terminal ou Ctrl+C pour arrêter)");
     if ouvrir {
         ouvrir_fenetre(&adresse);
     }
-    let routes = web::routes(App::new(base, port));
-    axum::serve(ecoute, routes.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
-        .await?;
+    web::servir(ecoute, base, async {
+        let _ = tokio::signal::ctrl_c().await;
+    })
+    .await?;
     Ok(())
 }
 
-/// Ouvre l'application dans sa propre fenêtre si Chrome est là, sinon dans le navigateur.
+/// Ouvre l'application dans sa propre fenêtre si Chrome ou Edge est là, sinon dans le navigateur.
 fn ouvrir_fenetre(adresse: &str) {
     let fenetre = format!("--app={adresse}");
-    let essais = [
-        ("google-chrome", fenetre.as_str()),
-        ("chromium", &fenetre),
-        ("chromium-browser", &fenetre),
-        ("xdg-open", adresse),
-    ];
-    if !essais.iter().any(|(programme, a)| Command::new(programme).arg(a).spawn().is_ok()) {
+    let ouverte = navigateurs().iter().any(|p| Command::new(p).arg(&fenetre).spawn().is_ok());
+    if !ouverte && Command::new(OUVRIR_LIEN[0]).args(&OUVRIR_LIEN[1..]).arg(adresse).spawn().is_err() {
         eprintln!("Ouvre {adresse} dans ton navigateur.");
     }
+}
+
+#[cfg(windows)]
+const OUVRIR_LIEN: &[&str] = &["rundll32", "url.dll,FileProtocolHandler"];
+#[cfg(not(windows))]
+const OUVRIR_LIEN: &[&str] = &["xdg-open"];
+
+/// Programmes capables d'afficher une page sans barre d'adresse.
+#[cfg(windows)]
+fn navigateurs() -> Vec<PathBuf> {
+    // Ils ne sont pas dans le PATH : on essaie leurs dossiers d'installation.
+    let dossiers = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"];
+    ["Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"]
+        .iter()
+        .flat_map(|p| dossiers.iter().filter_map(move |d| Some(PathBuf::from(std::env::var_os(d)?).join(p))))
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn navigateurs() -> Vec<PathBuf> {
+    ["google-chrome", "chromium", "chromium-browser"].map(PathBuf::from).into()
 }

@@ -118,6 +118,19 @@ pub fn routes(app: Arc<App>) -> Router {
         .with_state(app)
 }
 
+/// Sert l'application jusqu'à la fin de `arret`. Commun au PC et à Android.
+pub async fn servir(
+    ecoute: tokio::net::TcpListener,
+    base: Base,
+    arret: impl Future<Output = ()> + Send + 'static,
+) -> std::io::Result<()> {
+    let port = ecoute.local_addr()?.port();
+    let routes = routes(App::new(base, port));
+    axum::serve(ecoute, routes.into_make_service_with_connect_info::<SocketAddr>())
+        .with_graceful_shutdown(arret)
+        .await
+}
+
 // --- Protections ---
 
 /// Appliqué à toutes les requêtes, avant toute page.

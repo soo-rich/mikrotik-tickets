@@ -1,0 +1,4 @@
+# Les tests comparent des scripts au caractère près : mêmes fins de ligne partout.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
