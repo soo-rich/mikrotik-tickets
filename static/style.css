@@ -88,6 +88,8 @@ tbody tr:hover, tr.choisi { background: var(--fond); }
 .seul main { max-width: 400px; }
 
 @media (max-width: 800px) {
+  /* Le tableau défile, mais ses boutons restent visibles. */
+  td.boutons { position: sticky; right: 0; background: var(--surface); box-shadow: -8px 0 8px -8px rgb(0 0 0 / .25); }
   body { display: block; }
   .menu { position: static; height: auto; padding: 10px; gap: 8px; border-right: 0; border-bottom: 1px solid var(--trait); }
   .menu nav { flex-direction: row; overflow-x: auto; }
