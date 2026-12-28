@@ -1,98 +1,191 @@
 # Guichet WiFi
 
-Crée, imprime et suit les tickets d'un hotspot MikroTik. Remplace Mikhmon, sans PHP.
+Créez, imprimez et suivez les tickets d'un hotspot MikroTik, depuis un PC ou un téléphone.
+
+Guichet WiFi est écrit en Rust et peut remplacer Mikhmon : il garde le même format de tickets et de
+ventes, sans PHP ni serveur à installer. L'application est en français.
+
+*[English] Guichet WiFi creates, prints and tracks MikroTik hotspot vouchers on Windows, Linux and
+Android. The interface is in French only for now.*
+
+![Accueil sur PC : ventes du jour, état du routeur et clients connectés](docs/images/accueil.png)
+
+<details>
+<summary>Voir la création de tickets et l'application sur téléphone</summary>
+
+![Création de tickets sur PC](docs/images/generer.png)
+
+![Accueil, création et envoi d'un ticket sur téléphone](docs/images/telephone.png)
+
+</details>
+
+## Ce qu'il fait
+
+- **Tickets :** création par lots, code unique ou nom + mot de passe, envoi au client depuis le téléphone.
+- **Impression :** A4 en 3 ou 4 colonnes, rouleau de 58 mm, quatre couleurs, QR code en option.
+- **Profils :** durée, débit, prix et nombre d'appareils par ticket.
+- **Suivi :** clients connectés, ventes par jour, semaine ou mois, journal, export CSV.
+- **Plusieurs routeurs** dans la même application.
 
 ## Installer
 
-Télécharge le fichier de ton système dans **Releases** :
+Téléchargez le fichier de votre système dans
+[**Releases**](https://github.com/soo-rich/mikrotik-tickets/releases/latest) :
 
 | Système | Fichier | Installation |
 |---|---|---|
-| Windows 10/11 | `mikrotik-tickets-windows-x86_64.exe` | Double-clic. Garde la fenêtre noire ouverte : la fermer arrête l'application. |
-| Linux | `mikrotik-tickets-linux-x86_64.tar.gz` | Extrais l'archive, puis lance `./installer.sh`. |
-| Android 8 ou plus | `mikrotik-tickets-android.apk` | Ouvre le fichier et autorise l'installation. |
+| Windows 10/11 (64 bits) | `mikrotik-tickets-windows-x86_64.exe` | Double-cliquez. Gardez la fenêtre noire ouverte : la fermer arrête l'application. |
+| Linux (64 bits) | `mikrotik-tickets-linux-x86_64.tar.gz` | Extrayez l'archive, puis lancez `./installer.sh`. |
+| Android 8 ou plus | `mikrotik-tickets-android.apk` | Ouvrez le fichier et autorisez l'installation. |
 
 - Windows affiche un avertissement, car le programme n'a pas de signature payante :
-  « Informations complémentaires » puis « Exécuter quand même ».
+  « Informations complémentaires », puis « Exécuter quand même ».
+- Le fichier `SHA256SUMS` permet de vérifier les téléchargements.
 - Chaque appareil a sa propre base : les routeurs ajoutés sur le PC n'apparaissent pas sur le téléphone.
-- Désinstaller l'appli Android efface sa base. Une mise à jour la conserve.
 
-## Utiliser
+**Mettre à jour :** installez la nouvelle version par-dessus l'ancienne, vos données restent. Sur
+Android, ne désinstallez pas l'application : cela effacerait sa base.
 
-Sous Linux, ouvre **Guichet WiFi** dans le menu des applications. L'application reste active après
-la fermeture de la fenêtre ; pour l'arrêter : `pkill mikrotik-tickets`.
+## Premiers pas
 
-Après une modification du code, relance `./installer.sh` (puis `pkill mikrotik-tickets`
-pour que la nouvelle version soit prise en compte).
+**1. Préparez le routeur.** Le hotspot doit déjà fonctionner et l'API doit être activée. Dans le
+terminal du routeur, en remplaçant l'adresse par celle de votre réseau :
+
+```
+/ip service set api disabled=no address=192.168.88.0/24
+```
+
+La connexion à l'API (port 8728) n'est pas chiffrée : ne l'ouvrez jamais sur Internet. Il faut
+RouterOS 6.43 ou plus. L'application est utilisée avec RouterOS 7.24 ; les autres versions n'ont pas été testées.
+
+**2. Ouvrez Guichet WiFi** et choisissez le nom et le mot de passe qui protégeront l'application.
+
+**3. Ajoutez le routeur** avec son adresse et un compte qui a accès à l'API.
+
+**4. Créez un profil** (durée, débit, prix). Si un message propose d'activer le contrôle des
+expirations, acceptez : sans lui, les tickets expirés ne sont pas bloqués.
+
+**5. Créez un seul ticket** et essayez-le avec un téléphone avant de lancer un gros lot.
+
+Pour utiliser l'application du PC depuis un téléphone du même réseau, activez l'accès dans
+**Paramètres**. Cette connexion n'est pas chiffrée : évitez le Wi-Fi des clients.
+
+## Venir de Mikhmon
+
+Les deux programmes peuvent servir en même temps. Pour reprendre vos données, sous Linux ou Windows :
 
 ```bash
-mikrotik-tickets --aide                               # toutes les commandes
-mikrotik-tickets importer <dossier mikhmon>           # routeurs et forfaits
+mikrotik-tickets importer <dossier mikhmon>           # routeurs et profils
 mikrotik-tickets importer-ventes <fichier.csv> <nom>  # historique des ventes
-mikrotik-tickets mot-de-passe                         # mot de passe oublié
 ```
 
-## Données
+Sous Windows, remplacez `mikrotik-tickets` par `.\mikrotik-tickets-windows-x86_64.exe`, dans un
+terminal ouvert dans le dossier du fichier.
 
-Tout est dans un seul fichier, à sauvegarder : `~/.local/share/mikrotik-tickets/donnees.db`
-(sous Windows, `%LOCALAPPDATA%\mikrotik-tickets\donnees.db`).
-Il contient les mots de passe des routeurs en clair (l'application doit les envoyer au
-routeur) ; il n'est lisible que par ton compte. Ne le partage pas.
+## Mot de passe oublié
 
-## Fonctionnement
+- **Linux :** `mikrotik-tickets mot-de-passe`
+- **Windows :** `.\mikrotik-tickets-windows-x86_64.exe mot-de-passe`
+- **Android :** dans les réglages du téléphone, effacez les données de l'application, puis restaurez
+  une sauvegarde. Sans sauvegarde, il faudra ajouter à nouveau vos routeurs.
 
-- Les tickets et les ventes gardent le format de Mikhmon : les deux programmes peuvent
-  servir en même temps.
-- À la première connexion d'un client, un script du routeur (`on-login`) écrit la date
-  d'expiration dans le commentaire du compte et enregistre la vente.
-- Toutes les 5 minutes, un autre script bloque les comptes expirés, sans les supprimer.
-- RouterOS 7.24 met environ 30 s à renvoyer un script `on-login` : l'application en garde
-  une copie. Après une modification dans Winbox, utilise « Relire sur le routeur ».
+Le nom d'utilisateur est `admin`, sauf si vous en avez choisi un autre.
 
-## Publier une version
+## Données et sauvegarde
 
-GitHub Actions (`.github/workflows/publier.yml`) teste et fabrique les trois programmes à chaque
-envoi sur `main`. Pour les publier dans Releases :
+Tout reste sur votre appareil, dans un seul fichier :
 
-1. Change `version` dans `Cargo.toml`, lance `cargo build`, puis enregistre `Cargo.toml` et `Cargo.lock` dans Git.
-2. Envoie une étiquette du même numéro : `git tag v0.2.0 && git push origin main v0.2.0`.
+- Linux : `~/.local/share/mikrotik-tickets/donnees.db`
+- Windows : `%LOCALAPPDATA%\mikrotik-tickets\donnees.db`
 
-Une seule fois, il faut donner à GitHub la clé qui signe l'APK, dans
-**Settings → Secrets and variables → Actions** :
+**Paramètres → Sauvegarder** crée une copie des routeurs, profils et modèles, sans les ventes. Pour
+tout garder, fermez l'application et copiez le fichier `donnees.db`.
 
-- `ANDROID_CLE` : le résultat de `base64 -w0 cle.p12`
-- `ANDROID_CLE_MOT_DE_PASSE` : son mot de passe
+**Ne partagez ni ce fichier ni la sauvegarde :** ils contiennent les mots de passe des routeurs en
+clair, car l'application doit les envoyer au routeur.
 
-Garde une copie de cette clé : sans elle, Android refuse les mises à jour de l'appli.
+## Bon à savoir
 
-## Appli Android
+- À la première connexion d'un client, un script du routeur (`on-login`) écrit la date d'expiration
+  dans le commentaire du ticket et enregistre la vente.
+- Un autre script bloque les tickets expirés toutes les 5 minutes, sans les supprimer.
+- Certains routeurs mettent environ 30 s à renvoyer un script `on-login` : l'application en garde une
+  copie. Après une modification dans Winbox, utilisez « Relire sur le routeur ».
+- Sous Linux, l'application reste active après la fermeture de la fenêtre. Pour l'arrêter :
+  `pkill -f bin/mikrotik-tickets`.
+- `mikrotik-tickets --aide` affiche toutes les commandes.
 
-Le téléphone fait tourner le même programme Rust (`android/natif`), affiché par un petit
-écran Java (`android/app`). Pour fabriquer l'APK : `android/construire.sh`.
+## Participer
 
-## Apprendre avec ce code
+Un problème ou une idée ? Ouvrez une [issue](https://github.com/soo-rich/mikrotik-tickets/issues) en
+indiquant votre système, la version de l'application et celle de RouterOS. N'y mettez jamais de mot de
+passe, de sauvegarde ni de fichier `donnees.db`.
 
-Ordre de lecture : `codes.rs` → `duree.rs` → `routeros.rs` → `hotspot.rs` → `preferences.rs` → `base.rs` → `web/`.
-
-Chaque page a une seule structure Rust et deux dessins : `templates/bureau/` pour le PC et
-`templates/mobile/` pour le téléphone (choisi quand le navigateur annonce « Mobile »). Les morceaux
-partagés sont dans `templates/commun/`. La macro `page!` de `web/mod.rs` fait le lien.
-
-Un faux routeur permet d'essayer sans risque :
+Pour modifier le code, installez [Rust](https://rustup.rs). Un faux routeur permet d'essayer sans risque :
 
 ```bash
-cargo run --example faux_routeur                     # terminal 1
-cargo run -- --base /tmp/essai.db --port 8091        # terminal 2
+cargo run --example faux_routeur                 # terminal 1
+cargo run -- --base essai.db --port 8091         # terminal 2
 ```
 
-Puis ajoute un routeur à l'adresse `127.0.0.1:18728`, utilisateur `admin`, mot de passe `test`.
+Ouvrez http://localhost:8091 et ajoutez le routeur `127.0.0.1:18728`, utilisateur `admin`, mot de
+passe `test`. Avant de proposer une modification :
 
-Idées d'exercices, du plus simple au plus difficile :
+```bash
+cargo test
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+### Le code
+
+| Dossier | Contenu |
+|---|---|
+| `src/` | Tickets, profils, API du routeur (`routeros.rs`), base SQLite (`base.rs`) |
+| `src/web/` | Pages et actions. La macro `page!` relie une structure Rust à ses deux dessins. |
+| `templates/bureau/`, `templates/mobile/` | Dessin pour PC et pour téléphone ; `commun/` contient les morceaux partagés |
+| `static/` | Styles, polices et JavaScript |
+| `android/` | Application Android : le même programme Rust, affiché par un petit écran Java |
+
+Pour découvrir le code : `codes.rs` → `duree.rs` → `routeros.rs` → `hotspot.rs` →
+`preferences.rs` → `base.rs` → `web/`.
+
+<details>
+<summary>Exercices pour apprendre Rust avec ce projet</summary>
 
 1. `codes.rs` : ajouter un style « majuscules et minuscules », avec son test.
 2. `duree.rs` : afficher « 1 h 30 » à la place de « 1 heure 30 min ».
 3. `preferences.rs` et `tickets.css` : ajouter une cinquième couleur de ticket.
-4. `ventes.rs` : ajouter le total par année.
+4. `web/ventes.rs` : ajouter le total par année.
 5. Ajouter une page qui liste les appareils (`/ip/hotspot/host`).
 
-Avant de garder une modification : `cargo test` et `cargo clippy`.
+</details>
+
+<details>
+<summary>Fabriquer l'APK et publier une version</summary>
+
+**APK :** `android/construire.sh`. Il faut rustup, Java 17 ou plus, et le SDK Android avec un NDK 28 ou plus.
+
+**Publier :** GitHub Actions (`.github/workflows/publier.yml`) teste et fabrique les trois programmes
+à chaque envoi sur `main`. Pour les mettre dans Releases :
+
+1. Changez `version` dans `Cargo.toml`, lancez `cargo build`, puis enregistrez `Cargo.toml` et `Cargo.lock` dans Git.
+2. Envoyez une étiquette du même numéro : `git tag v0.3.0 && git push origin main v0.3.0`.
+
+Dans votre propre copie du projet, ajoutez d'abord votre clé de signature dans **Settings → Secrets and
+variables → Actions** : `ANDROID_CLE` (le résultat de `base64 -w0 cle.p12`) et
+`ANDROID_CLE_MOT_DE_PASSE`. Gardez une copie de cette clé : sans elle, Android refuse les mises à jour.
+
+</details>
+
+## Licence
+
+Guichet WiFi est distribué sous [licence MIT](LICENSE) : vous pouvez l'utiliser, le modifier et le
+redistribuer, même pour vendre, en gardant cette licence avec le programme.
+
+Les scripts installés sur le routeur viennent de [Mikhmon](https://laksa19.github.io), de Laksamadi
+Guko, également sous licence MIT.
+
+Les polices Inter, Bricolage Grotesque et IBM Plex Mono sont sous licence OFL
+(voir `static/polices/LICENCES.txt`).
+
+Projet indépendant, sans lien avec MikroTik. MikroTik et RouterOS sont des marques de leur propriétaire.
