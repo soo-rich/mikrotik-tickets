@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tickets {{ choix.lot }}</title>
+  <link rel="stylesheet" href="/static/tickets.css">
+  <link rel="icon" href="/static/icone.svg">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<form class="barre" method="get">
+  <a href="/r/{{ routeur.id }}/lots">← Lots</a>
+  <input type="hidden" name="lot" value="{{ choix.lot }}">
+  <input type="hidden" name="compte" value="{{ choix.compte }}">
+  <label>Format
+    <select name="format" data-envoi>
+      <option value="petit"{% if choix.format == "petit" %} selected{% endif %}>Petit</option>
+      <option value="qr"{% if choix.format == "qr" %} selected{% endif %}>Avec QR code</option>
+      <option value="thermique"{% if choix.format == "thermique" %} selected{% endif %}>Imprimante thermique</option>
+    </select>
+  </label>
+  <span>{{ tickets.len() }} ticket(s)</span>
+  <button type="button" data-imprimer>Imprimer</button>
+</form>
+{% if routeur.dns.is_empty() && choix.format != "petit" %}
+<p class="barre">Pour avoir le QR code, renseigne l'adresse de connexion dans les réglages du routeur.</p>
+{% endif %}
+<div class="tickets {{ choix.format }}">
+{% for t in tickets %}
+  <article class="ticket">
+    <header><b>{{ routeur.hotspot }}</b><span>{{ t.numero }}</span></header>
+    {% if choix.format == "thermique" %}<p class="date">{{ date }}</p>{% endif %}
+    <div class="corps">
+      <div>
+        {% if t.code_unique %}
+        <p class="legende">Code</p>
+        <p class="code">{{ t.nom }}</p>
+        {% else %}
+        <div class="deux">
+          <p class="legende">Utilisateur</p><p class="legende">Mot de passe</p>
+          <p class="code">{{ t.nom }}</p><p class="code">{{ t.mot_de_passe }}</p>
+        </div>
+        {% endif %}
+        <p class="detail">{{ t.detail }}</p>
+        {% if !t.prix.is_empty() %}<p class="prix">{{ t.prix }}</p>{% endif %}
+      </div>
+      {% if !t.qr.is_empty() %}<div class="qr">{{ t.qr|safe }}</div>{% endif %}
+    </div>
+    {% if choix.format != "petit" %}
+    <footer>{% if !routeur.dns.is_empty() %}http://{{ routeur.dns }}{% endif %}{% if !routeur.telephone.is_empty() %} · {{ routeur.telephone }}{% endif %}</footer>
+    {% endif %}
+  </article>
+{% endfor %}
+</div>
+</body>
+</html>

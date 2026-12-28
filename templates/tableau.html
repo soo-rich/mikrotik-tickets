@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block actions %}<a class="bouton" href="/r/{{ routeur.id }}/generer">Créer des tickets</a>{% endblock %}
+{% block contenu %}
+{% if a_synchroniser %}<p class="note" data-synchro="/r/{{ routeur.id }}/ventes/synchroniser?auto=true">Mise à jour des ventes…</p>{% endif %}
+<div class="chiffres">
+  <a class="carte" href="/r/{{ routeur.id }}/ventes?periode={{ chrono::Local::now().format("%Y-%m-%d") }}"><span>Ventes du jour</span><strong>{{ crate::web::argent(jour.montant, routeur.monnaie) }}</strong><small>{{ jour.nombre }} ticket(s)</small></a>
+  <a class="carte" href="/r/{{ routeur.id }}/ventes"><span>Ventes du mois</span><strong>{{ crate::web::argent(mois.montant, routeur.monnaie) }}</strong><small>{{ mois.nombre }} ticket(s)</small></a>
+  {% if let Ok(e) = etat %}
+  <a class="carte" href="/r/{{ routeur.id }}/connectes"><span>Connectés</span><strong>{{ e.connectes }}</strong><small>en ce moment</small></a>
+  <a class="carte" href="/r/{{ routeur.id }}/comptes"><span>Comptes</span><strong>{{ e.comptes }}</strong><small>sur le routeur</small></a>
+  {% endif %}
+</div>
+{% match etat %}
+{% when Ok(e) %}
+<section class="carte">
+  <h2>{{ e.identite }}</h2>
+  <dl>
+    <div><dt>Modèle</dt><dd>{{ e.modele }}</dd></div>
+    <div><dt>RouterOS</dt><dd>{{ e.version }}</dd></div>
+    <div><dt>Processeur</dt><dd>{{ e.processeur }} %</dd></div>
+    <div><dt>Mémoire libre</dt><dd>{{ crate::web::octets(e.memoire_libre) }} sur {{ crate::web::octets(e.memoire_totale) }}</dd></div>
+    <div><dt>Allumé depuis</dt><dd>{{ crate::duree::en_francais(e.allume_depuis) }}</dd></div>
+  </dl>
+</section>
+{% when Err(texte) %}
+<p class="message erreur">{{ texte }}</p>
+{% endmatch %}
+{% endblock %}

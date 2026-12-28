@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion · Tickets</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="/static/icone.svg">
+  <link rel="manifest" href="/static/app.webmanifest">
+</head>
+<body class="seul">
+<main class="carte">
+  <img src="/static/icone.svg" alt="" width="56" height="56">
+  <h1>{% if installation %}Bienvenue{% else %}Tickets{% endif %}</h1>
+  {% if installation %}<p>Choisis le mot de passe qui protégera l'application (8 caractères minimum).</p>{% endif %}
+  {% if let Some(e) = erreur %}<p class="message erreur" role="alert">{{ e }}</p>{% endif %}
+  <form method="post" class="formulaire">
+    <label>Mot de passe
+      <input type="password" name="mot_de_passe" required autofocus autocomplete="{% if installation %}new-password{% else %}current-password{% endif %}">
+    </label>
+    {% if installation %}
+    <label>Encore une fois
+      <input type="password" name="confirmation" required autocomplete="new-password">
+    </label>
+    {% endif %}
+    <button>{% if installation %}Commencer{% else %}Se connecter{% endif %}</button>
+  </form>
+</main>
+</body>
+</html>

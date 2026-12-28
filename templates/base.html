@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ cadre.titre }} · Tickets</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="/static/icone.svg">
+  <link rel="manifest" href="/static/app.webmanifest">
+  <meta name="theme-color" content="#0f766e">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="menu">
+  <a class="marque" href="/"><img src="/static/icone.svg" alt="" width="28" height="28"> Tickets</a>
+  <nav>
+    {% for r in cadre.routeurs %}
+    <a class="routeur{% if let Some(actuel) = cadre.routeur %}{% if actuel.id == r.id %} choisi{% endif %}{% endif %}" href="/r/{{ r.id }}">{{ r.nom }}</a>
+    {% endfor %}
+  </nav>
+  {% if let Some(r) = cadre.routeur %}
+  <nav aria-label="Menu du routeur">
+    <a href="/r/{{ r.id }}"{% if cadre.actif == "tableau" %} aria-current="page"{% endif %}>Tableau de bord</a>
+    <a href="/r/{{ r.id }}/generer"{% if cadre.actif == "generer" %} aria-current="page"{% endif %}>Créer des tickets</a>
+    <a href="/r/{{ r.id }}/lots"{% if cadre.actif == "lots" %} aria-current="page"{% endif %}>Lots à imprimer</a>
+    <a href="/r/{{ r.id }}/comptes"{% if cadre.actif == "comptes" %} aria-current="page"{% endif %}>Comptes</a>
+    <a href="/r/{{ r.id }}/connectes"{% if cadre.actif == "connectes" %} aria-current="page"{% endif %}>Connectés</a>
+    <a href="/r/{{ r.id }}/forfaits"{% if cadre.actif == "forfaits" %} aria-current="page"{% endif %}>Forfaits</a>
+    <a href="/r/{{ r.id }}/ventes"{% if cadre.actif == "ventes" %} aria-current="page"{% endif %}>Ventes</a>
+    <a href="/r/{{ r.id }}/journal"{% if cadre.actif == "journal" %} aria-current="page"{% endif %}>Journal</a>
+    <a href="/r/{{ r.id }}/reglages"{% if cadre.actif == "routeur" %} aria-current="page"{% endif %}>Routeur</a>
+  </nav>
+  {% endif %}
+  <nav class="bas">
+    <a href="/reglages"{% if cadre.actif == "general" %} aria-current="page"{% endif %}>Réglages</a>
+    <form method="post" action="/deconnexion"><button class="lien">Se déconnecter</button></form>
+  </nav>
+</header>
+<main>
+  <div class="titre"><h1>{{ cadre.titre }}</h1>{% block actions %}{% endblock %}</div>
+  {% if let Some(m) = cadre.message %}
+  <p class="message{% if m.erreur %} erreur{% endif %}" role="status">{{ m.texte }}</p>
+  {% endif %}
+  {% block contenu %}{% endblock %}
+</main>
+</body>
+</html>

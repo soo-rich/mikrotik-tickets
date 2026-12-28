@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block actions %}<a class="bouton discret" href="">Actualiser</a>{% endblock %}
+{% block contenu %}
+{% if lignes.is_empty() %}
+<p class="carte">Le journal du hotspot est vide.</p>
+{% else %}
+<input type="search" data-filtre="#journal" placeholder="Rechercher" aria-label="Rechercher">
+<div class="tableau"><table id="journal">
+  <thead><tr><th>Heure</th><th>Message</th></tr></thead>
+  <tbody>{% for (heure, message) in lignes %}<tr><td>{{ heure }}</td><td class="long">{{ message }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

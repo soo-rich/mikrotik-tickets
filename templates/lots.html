@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block actions %}<a class="bouton" href="/r/{{ routeur.id }}/generer">Créer des tickets</a>{% endblock %}
+{% block contenu %}
+{% if lots.is_empty() %}
+<p class="carte">Aucun ticket en attente. Crée un premier lot pour l'imprimer ici.</p>
+{% else %}
+<input type="search" data-filtre="#lots" placeholder="Rechercher un lot ou un forfait" aria-label="Rechercher">
+<div class="tableau"><table id="lots">
+  <thead><tr><th>Lot</th><th>Créé le</th><th>Forfait</th><th class="nombre">Non utilisés</th><th></th></tr></thead>
+  <tbody>
+  {% for l in lots %}
+  <tr>
+    <td>{{ l.nom }}</td>
+    <td>{% if let Some(d) = crate::hotspot::date_du_lot(l.nom) %}{{ d.format("%d/%m/%Y") }}{% endif %}</td>
+    <td>{{ l.profil }}</td>
+    <td class="nombre">{{ l.restants }}</td>
+    <td class="boutons">
+      <a class="bouton petit" href="/r/{{ routeur.id }}/imprimer?format=petit&amp;lot={{ l.nom|urlencode_strict }}">Imprimer</a>
+      <form method="post" action="/r/{{ routeur.id }}/lots/supprimer" data-confirme="Supprimer du routeur les {{ l.restants }} ticket(s) non utilisés de ce lot ? Ceux déjà imprimés ne marcheront plus.">
+        <input type="hidden" name="lot" value="{{ l.nom }}"><button class="petit danger">Supprimer</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

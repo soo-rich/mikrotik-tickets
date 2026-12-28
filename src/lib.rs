@@ -10,3 +10,4 @@ pub mod hotspot;
 pub mod import;
 pub mod routeros;
 pub mod scripts;
+pub mod web;

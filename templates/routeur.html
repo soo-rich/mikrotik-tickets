@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block contenu %}
+<form method="post" class="carte formulaire">
+  <h2>Connexion</h2>
+  <div class="colonnes">
+    <label>Nom <input name="nom" value="{{ r.nom }}" required placeholder="MonHotspot"></label>
+    <label>Adresse <input name="hote" value="{{ r.hote }}" required placeholder="192.168.88.1"></label>
+    <label>Utilisateur <input name="utilisateur" value="{{ r.utilisateur }}" required autocomplete="off"></label>
+    <label>Mot de passe {% if r.id != 0 %}<small>vide : inchangé</small>{% endif %}<input type="password" name="mot_de_passe" autocomplete="new-password"></label>
+  </div>
+  <h2>Imprimé sur les tickets</h2>
+  <div class="colonnes">
+    <label>Nom du Wi-Fi <input name="hotspot" value="{{ r.hotspot }}"></label>
+    <label>Adresse de connexion <input name="dns" value="{{ r.dns }}" placeholder="monwifi.net"></label>
+    <label>Monnaie <input name="monnaie" value="{{ r.monnaie }}"></label>
+    <label>Téléphone <input name="telephone" value="{{ r.telephone }}"></label>
+  </div>
+  <button>Enregistrer</button>
+</form>
+{% if r.id != 0 %}
+<div class="boutons">
+  <form method="post" action="/r/{{ r.id }}/tester" data-attente="Test…"><button class="discret">Tester la connexion</button></form>
+  <form method="post" action="/r/{{ r.id }}/supprimer" data-confirme="Retirer {{ r.nom }} de l'application ? Ses ventes archivées ici seront effacées. Le routeur lui-même n'est pas modifié."><button class="danger">Retirer ce routeur</button></form>
+</div>
+{% endif %}
+{% endblock %}
