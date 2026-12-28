@@ -115,7 +115,7 @@ fn ouvrir_fenetre(adresse: &str) {
     let fenetre = format!("--app={adresse}");
     let ouverte = navigateurs().iter().any(|p| Command::new(p).arg(&fenetre).spawn().is_ok());
     if !ouverte && Command::new(OUVRIR_LIEN[0]).args(&OUVRIR_LIEN[1..]).arg(adresse).spawn().is_err() {
-        eprintln!("Ouvre {adresse} dans ton navigateur.");
+        eprintln!("Ouvrez {adresse} dans votre navigateur.");
     }
 }
 

@@ -1,0 +1,43 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}Choisissez un routeur pour ouvrir sa session.{% endblock %}
+{% block actions %}<a class="bouton plein" href="/routeurs/nouveau">{{ cadre.icone("ajouter")|safe }}Ajouter un routeur</a>{% endblock %}
+{% block contenu %}
+<div class="resume">
+  <div><span>Vendu aujourd’hui</span><span class="grand" data-total-vendu>{{ cadre.argent(vendu) }}</span></div>
+  <div><span>Clients connectés</span><span class="grand" data-total-connectes>{% if lignes.is_empty() %}0{% else %}…{% endif %}</span></div>
+  <div><span>Routeurs en ligne</span><span class="grand"><span data-total-en-ligne>{% if lignes.is_empty() %}0{% else %}…{% endif %}</span> sur {{ lignes.len() }}</span></div>
+</div>
+{% if lignes.is_empty() %}
+<p class="doux">Aucun routeur pour l’instant. Ajoutez le premier avec son adresse et son compte API.</p>
+{% else %}
+<div class="defile menus"><table>
+  <thead><tr><th scope="col">Routeur</th><th scope="col">Adresse</th><th scope="col">État</th><th scope="col" class="droite">Connectés</th><th scope="col" class="droite">Vendu aujourd’hui</th><th scope="col"><span class="cache">Actions</span></th></tr></thead>
+  <tbody>
+  {% for l in lignes %}
+  <tr data-etat="/r/{{ l.routeur.id }}/etat.json" data-vendu="{{ l.jour.montant }}">
+    <th scope="row" class="nom">{{ l.routeur.nom }}</th>
+    <td><span class="ip">{{ l.routeur.hote }}</span></td>
+    <td><span class="voyant">Vérification…</span></td>
+    <td class="droite" data-connectes data-court>…</td>
+    <td class="droite" data-vendu-ligne>{{ cadre.argent(l.jour.montant) }}</td>
+    <td><div class="fin">
+      <a class="bouton" data-ouvrir href="/r/{{ l.routeur.id }}">Ouvrir</a>
+      <details class="points"><summary class="carre" aria-label="Options de {{ l.routeur.nom }}">{{ cadre.icone("points")|safe }}</summary><div>
+        <a href="/r/{{ l.routeur.id }}">Ouvrir la session</a>
+        <a href="/r/{{ l.routeur.id }}/modifier">Modifier</a>
+        <form method="post" action="/r/{{ l.routeur.id }}/supprimer"><button class="danger" data-confirme="Confirmer : ses ventes enregistrées ici seront effacées">Supprimer</button></form>
+      </div></details>
+    </div></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}
+{% block voile %}{% if let Some(f) = formulaire %}
+<div class="voile"><form method="post" action="{% if f.id == 0 %}/routeurs/nouveau{% else %}/r/{{ f.id }}/modifier{% endif %}">
+  <h2>{% if f.id == 0 %}Ajouter un routeur{% else %}Modifier le routeur{% endif %}</h2>
+  {% include "commun/champs_routeur.html" %}
+  <div class="bas"><a class="bouton" href="/">Annuler</a><button class="bouton plein">Enregistrer</button></div>
+</form></div>
+{% endif %}{% endblock %}

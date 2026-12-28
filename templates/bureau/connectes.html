@@ -1,0 +1,18 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}{{ sous_titre }}{% endblock %}
+{% block actions %}<input class="recherche" type="search" data-recherche aria-label="Chercher un code ou une adresse" placeholder="Code ou adresse IP">{% endblock %}
+{% block contenu %}
+<div class="defile"><table class="serre" data-liste data-par-page="9">
+  <thead><tr><th scope="col">Code</th><th scope="col">Profil</th><th scope="col">Adresse IP</th><th scope="col">Appareil (MAC)</th><th scope="col" class="droite">Données</th><th scope="col" class="droite">Temps restant</th><th scope="col"><span class="cache">Actions</span></th></tr></thead>
+  <tbody>
+  {% for c in clients %}
+  <tr data-texte="{{ c.code }} {{ c.ip }} {{ c.mac }}">
+    <th scope="row" class="code">{{ c.code }}</th><td>{{ c.profil }}</td><td><span class="ip">{{ c.ip }}</span></td><td><span class="ip">{{ c.mac }}</span></td><td class="droite">{{ crate::web::octets(c.octets) }}</td><td class="droite">{{ c.reste }}</td>
+    <td><form method="post" action="{{ cadre.session() }}/connectes/deconnecter" class="fin"><input type="hidden" name="id" value="{{ c.id }}"><button class="bouton danger couper" aria-label="Déconnecter {{ c.code }}" data-confirme="Confirmer">Déconnecter</button></form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="vide" data-vide hidden>{% if clients.is_empty() %}Personne n’est connecté en ce moment.{% else %}Aucun client ne correspond.{% endif %}</p>
+<div class="pages" data-pages hidden><span class="doux"></span><button type="button" class="bouton" data-page="-1">Précédent</button><button type="button" class="bouton" data-page="1">Suivant</button></div>
+{% endblock %}

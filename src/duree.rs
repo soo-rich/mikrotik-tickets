@@ -59,6 +59,45 @@ pub fn en_francais(texte: &str) -> String {
         .join(" ")
 }
 
+/// Durée saisie à la main : "24 heures", "7 jours", "1 mois" ou "1d". Rendue au format RouterOS.
+pub fn depuis_francais(texte: &str) -> Option<String> {
+    let texte = texte.trim().to_lowercase();
+    if secondes(&texte).is_some() {
+        return Some(texte);
+    }
+    let mut resultat = String::new();
+    let mut reste = texte.as_str();
+    while !reste.is_empty() {
+        let fin = reste.find(|c: char| !c.is_ascii_digit())?;
+        let nombre: u64 = reste[..fin].parse().ok()?;
+        let suite = reste[fin..].trim_start();
+        let fin = suite.find(|c: char| !c.is_alphabetic()).unwrap_or(suite.len());
+        let (nombre, unite) = match &suite[..fin] {
+            "s" | "sec" | "seconde" | "secondes" => (nombre, 's'),
+            "m" | "min" | "minute" | "minutes" => (nombre, 'm'),
+            "h" | "heure" | "heures" => (nombre, 'h'),
+            "j" | "d" | "jour" | "jours" => (nombre, 'd'),
+            "w" | "semaine" | "semaines" => (nombre, 'w'),
+            "mois" => (nombre.checked_mul(30)?, 'd'),
+            _ => return None,
+        };
+        resultat += &format!("{nombre}{unite}");
+        reste = suite[fin..].trim_start();
+    }
+    secondes(&resultat).map(|_| resultat)
+}
+
+/// Temps restant, court : "5 h 12" ou "4 j 3 h".
+pub fn courte(secondes: u64) -> String {
+    let (jours, heures, minutes) =
+        (secondes / 86_400, secondes % 86_400 / 3_600, secondes % 3_600 / 60);
+    if jours > 0 {
+        format!("{jours} j {heures} h")
+    } else {
+        format!("{heures} h {minutes:02}")
+    }
+}
+
 /// Lit "dec/25/2026" (ancien format RouterOS) ou "2026-12-25" (depuis la version 7.10).
 pub fn lire_date(texte: &str) -> Option<NaiveDate> {
     if let Ok(date) = NaiveDate::parse_from_str(texte, "%Y-%m-%d") {
@@ -88,6 +127,25 @@ pub fn expiration(commentaire: &str) -> Option<NaiveDateTime> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saisie_en_francais() {
+        for (saisie, attendu) in [
+            ("24 heures", "24h"), ("7 jours", "7d"), ("1 mois", "30d"), ("1d", "1d"),
+            ("1 semaine 2 jours", "1w2d"), ("2h30m", "2h30m"), ("30min", "30m"),
+        ] {
+            assert_eq!(depuis_francais(saisie).as_deref(), Some(attendu), "{saisie}");
+        }
+        // Ce qui est affiché dans le formulaire se relit à l'identique.
+        for d in ["1d", "24h", "4w2d", "30m", "1h30m"] {
+            assert_eq!(depuis_francais(&en_francais(d)).as_deref(), Some(d));
+        }
+        for faux in ["", "jours", "12", "3 lunes", "-1 jour"] {
+            assert_eq!(depuis_francais(faux), None, "{faux}");
+        }
+        assert_eq!(courte(18_720), "5 h 12");
+        assert_eq!(courte(356_400), "4 j 3 h");
+    }
 
     #[test]
     fn durees() {

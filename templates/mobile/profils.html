@@ -1,0 +1,22 @@
+{% extends "mobile/base.html" %}
+{% block retour %}<a class="carre" href="{{ cadre.session() }}/plus" aria-label="Retour">{{ cadre.icone("retour")|safe }}</a>{% endblock %}
+{% block contenu %}
+{% include "commun/moniteur.html" %}
+<a class="bouton plein haut" href="/r/{{ routeur.id }}/profils/nouveau">{{ cadre.icone("ajouter")|safe }}Nouveau profil</a>
+<div class="cartes menus">
+  {% for l in lignes %}
+  <div class="carte">
+    <div><span class="nom">{{ l.profil.nom }}</span><span class="doux petit">{{ l.validite() }}, {{ l.debit() }}, {{ l.partage() }}</span><span class="petit">{{ l.stock }} en stock</span></div>
+    <span class="prix">{% if let Some(x) = l.prix() %}{{ cadre.argent(x) }}{% else %}–{% endif %}</span>
+    <details class="points"><summary class="carre" aria-label="Options de {{ l.profil.nom }}">{{ cadre.icone("points")|safe }}</summary><div>{% include "commun/menu_profil.html" %}</div></details>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block voile %}{% if let Some(f) = formulaire %}
+<form class="plein-ecran" method="post" action="/r/{{ routeur.id }}/profils/{% if f.p.id.is_empty() %}nouveau{% else %}{{ f.p.id }}{% endif %}" data-attente="Enregistrement…">
+  <div class="barre-haut"><a class="carre" href="/r/{{ routeur.id }}/profils" aria-label="Fermer">{{ cadre.icone("fermer")|safe }}</a><h2>{% if f.p.id.is_empty() %}Nouveau profil{% else %}Modifier le profil{% endif %}</h2></div>
+  <div class="corps">{% include "commun/champs_profil.html" %}</div>
+  <div class="bas"><button class="bouton plein haut">Enregistrer</button></div>
+</form>
+{% endif %}{% endblock %}

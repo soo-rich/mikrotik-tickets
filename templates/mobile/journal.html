@@ -1,0 +1,16 @@
+{% extends "mobile/base.html" %}
+{% block retour %}<a class="carre" href="{{ cadre.session() }}/plus" aria-label="Retour">{{ cadre.icone("retour")|safe }}</a>{% endblock %}
+{% block contenu %}
+<div class="filtres" role="group" aria-label="Filtrer le journal">
+  <button type="button" class="onglet" data-onglet="" aria-pressed="true">Tout</button>
+  <button type="button" class="onglet" data-onglet="connexion" aria-pressed="false">Connexions</button>
+  <button type="button" class="onglet" data-onglet="ticket" aria-pressed="false">Tickets</button>
+  <button type="button" class="onglet" data-onglet="alerte" aria-pressed="false">Alertes</button>
+</div>
+<div class="liste" data-liste data-par-page="50">
+  {% for e in evenements %}<div class="rang colonne evenement" data-genre="{{ e.genre.cle() }}" data-texte="{{ e.texte }}"><div class="entre"><span class="badge genre-{{ e.genre.cle() }}">{{ e.genre.texte() }}</span><span class="doux">{{ e.moment.format("%d/%m, %H:%M") }}</span></div><span>{{ e.texte }}</span></div>{% endfor %}
+</div>
+<p class="vide" data-vide hidden>Rien à afficher.</p>
+<div class="pages" data-pages hidden><button type="button" class="bouton" data-page="-1">Précédent</button><span class="doux"></span><button type="button" class="bouton" data-page="1">Suivant</button></div>
+<a class="bouton" href="{{ cadre.session() }}/journal/export.csv">{{ cadre.icone("envoyer")|safe }}Exporter</a>
+{% endblock %}

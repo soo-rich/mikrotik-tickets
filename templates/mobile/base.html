@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+{% include "commun/tete.html" %}
+  <link rel="stylesheet" href="/static/mobile.css">
+  <title>{{ cadre.titre }} · Guichet WiFi</title>
+</head>
+<body class="mobile" data-monnaie="{{ cadre.preferences.monnaie }}" data-deconnexion="{{ cadre.preferences.deconnexion }}">
+<header class="barre-haut">
+  {% block retour %}<a class="carre" href="/" aria-label="Retour aux routeurs">{{ cadre.icone("retour")|safe }}</a>{% endblock %}
+  <div><h1>{% block titre %}{{ cadre.titre }}{% endblock %}</h1>{% if cadre.routeur.is_some() %}<span class="doux">{% block sous_titre %}{{ cadre.nom_routeur() }}{% endblock %}</span>{% endif %}</div>
+</header>
+<main class="corps">
+  {% include "commun/message.html" %}
+  {% block contenu %}{% endblock %}
+</main>
+{% if cadre.routeur.is_some() %}
+<nav class="onglets-bas" aria-label="Menu de la session">
+  <a href="{{ cadre.session() }}"{% if cadre.actif == "accueil" %} aria-current="page"{% endif %}>{{ cadre.icone("accueil")|safe }}Accueil</a>
+  <a href="{{ cadre.session() }}/generer"{% if cadre.actif == "generer" %} aria-current="page"{% endif %}>{{ cadre.icone("ajouter")|safe }}Générer</a>
+  <a href="{{ cadre.session() }}/tickets"{% if cadre.actif == "tickets" %} aria-current="page"{% endif %}>{{ cadre.icone("ticket")|safe }}Tickets</a>
+  <a href="{{ cadre.session() }}/plus"{% if cadre.actif != "accueil" && cadre.actif != "generer" && cadre.actif != "tickets" %} aria-current="page"{% endif %}>{{ cadre.icone("menu")|safe }}Plus</a>
+</nav>
+{% endif %}
+{% block voile %}{% endblock %}
+</body>
+</html>

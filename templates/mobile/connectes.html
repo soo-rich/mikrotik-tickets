@@ -1,0 +1,16 @@
+{% extends "mobile/base.html" %}
+{% block retour %}<a class="carre" href="{{ cadre.session() }}/plus" aria-label="Retour">{{ cadre.icone("retour")|safe }}</a>{% endblock %}
+{% block sous_titre %}{{ sous_titre }}{% endblock %}
+{% block contenu %}
+<input type="search" data-recherche aria-label="Chercher un code ou une adresse" placeholder="Code ou adresse IP">
+<div class="liste" data-liste data-par-page="100">
+  {% for c in clients %}
+  <div class="rang" data-texte="{{ c.code }} {{ c.ip }} {{ c.mac }}">
+    <div><span class="code">{{ c.code }}</span><span>{% if c.reste != "illimité" %}reste {% endif %}{{ c.reste }}</span><span class="doux">{{ c.profil }}, {{ crate::web::octets(c.octets) }}</span></div>
+    <form method="post" action="{{ cadre.session() }}/connectes/deconnecter"><input type="hidden" name="id" value="{{ c.id }}"><button class="bouton danger couper" aria-label="Déconnecter {{ c.code }}" data-confirme="Confirmer">Déconnecter</button></form>
+  </div>
+  {% endfor %}
+</div>
+<p class="vide" data-vide hidden>{% if clients.is_empty() %}Personne n’est connecté en ce moment.{% else %}Aucun client ne correspond.{% endif %}</p>
+<div class="pages" data-pages hidden><button type="button" class="bouton" data-page="-1">Précédent</button><span class="doux"></span><button type="button" class="bouton" data-page="1">Suivant</button></div>
+{% endblock %}

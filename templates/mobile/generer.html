@@ -1,0 +1,23 @@
+{% extends "mobile/base.html" %}
+{% block contenu %}
+{% if let Some(f) = fait %}
+<h2 role="status">{{ crate::web::nb(f.tickets.len(), "ticket créé") }}</h2>
+<div class="dessus pile">{% for t in f.tickets.iter().take(3) %}<div class="ticket">{% include "commun/ticket_genere.html" %}</div>{% endfor %}</div>
+{% if f.tickets.len() > 3 %}<p class="doux">et {{ crate::web::nb(f.tickets.len() - 3, "autre") }}</p>{% endif %}
+<div class="bas-page">
+  <div class="deux"><a class="bouton haut" href="/r/{{ routeur.id }}/tickets?q={{ f.nom|urlencode_strict }}">Voir la liste</a><a class="bouton plein haut" href="/r/{{ routeur.id }}/imprimer?lot={{ f.nom|urlencode_strict }}">{{ cadre.icone("imprimer")|safe }}Imprimer</a></div>
+  <a class="bouton" href="/r/{{ routeur.id }}/generer">Générer d’autres tickets</a>
+</div>
+{% else %}
+<form method="post" id="generer" class="pile" data-attente="Création en cours…">
+  {% include "commun/choix_generer.html" %}
+  <details class="options"><summary>Plus d’options</summary><div class="pile">
+    <label class="champ">Commentaire (facultatif)<input name="commentaire" maxlength="40" placeholder="Lot du matin"></label>
+    {% include "commun/options_generer.html" %}
+  </div></details>
+  <div class="dessus">{% include "commun/ticket_exemple.html" %}</div>
+  <div class="valeur"><span>Valeur du lot</span><span class="grand" data-valeur></span></div>
+  <button class="bouton plein haut" data-creer>Générer</button>
+</form>
+{% endif %}
+{% endblock %}

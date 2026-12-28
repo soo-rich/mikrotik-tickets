@@ -1,10 +1,10 @@
 {
-  "name": "Tickets hotspot",
-  "short_name": "Tickets",
+  "name": "Guichet WiFi",
+  "short_name": "Guichet WiFi",
   "lang": "fr",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f4f6f6",
-  "theme_color": "#0f766e",
+  "background_color": "#edf1ee",
+  "theme_color": "#0b4f3c",
   "icons": [{ "src": "/static/icone.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

@@ -1,0 +1,6 @@
+<h2>Compte</h2>
+<label class="champ">Nom d’utilisateur<input name="utilisateur" value="{{ p.utilisateur }}" placeholder="admin" required autocomplete="username" autocapitalize="none"></label>
+<label class="champ">Nouveau mot de passe<input type="password" id="nouveau" name="nouveau" placeholder="Laisser vide pour ne pas changer" autocomplete="new-password"></label>
+<label class="champ si-nouveau">Encore une fois<input type="password" name="confirmation" autocomplete="new-password"></label>
+<label class="champ si-nouveau">Mot de passe actuel<input type="password" name="actuel" autocomplete="current-password"></label>
+<label class="champ">Déconnexion automatique<select name="deconnexion">{% for (minutes, texte) in crate::preferences::Preferences::DECONNEXIONS %}<option value="{{ minutes }}"{% if minutes == p.deconnexion %} selected{% endif %}>{{ texte }}</option>{% endfor %}</select></label>

@@ -1,8 +1,8 @@
-//! Forfaits : les profils du hotspot, avec leur prix et leur validité.
+//! Profils (ou forfaits) : ceux du hotspot, avec leur prix et leur validité.
 
 use super::*;
 use crate::{
-    hotspot::{self, Moniteur, Profil},
+    hotspot::{self, Etat, Moniteur, Profil, Utilisateur},
     routeros::Client,
     scripts::{Forfait, Mode},
 };
@@ -24,54 +24,84 @@ pub(super) async fn script_connu(
     Ok(script)
 }
 
-struct LigneForfait {
-    profil: Profil,
-    /// `None` si le script n'a pas encore été lu sur le routeur.
-    script_lu: bool,
-    forfait: Option<Forfait>,
-    temps: String,
+/// Un profil du routeur, complété par ce que l'application sait de lui.
+pub(super) struct LigneProfil {
+    pub profil: Profil,
+    /// Faux si le script n'a pas encore été lu sur le routeur : prix et validité inconnus.
+    pub lu: bool,
+    pub forfait: Option<Forfait>,
+    pub stock: usize,
 }
 
-#[derive(Template)]
-#[template(path = "forfaits.html")]
-struct PageForfaits {
-    cadre: Cadre,
-    routeur: Routeur,
-    lignes: Vec<LigneForfait>,
-    moniteur: Moniteur,
+impl LigneProfil {
+    /// Prix à afficher, `None` s'il est inconnu.
+    pub fn prix(&self) -> Option<i64> {
+        self.forfait.as_ref().map(Forfait::prix_affiche)
+    }
+
+    pub fn validite(&self) -> String {
+        match &self.forfait {
+            Some(f) if !f.validite.is_empty() => crate::duree::en_francais(&f.validite),
+            Some(_) => "Illimitée".into(),
+            None if self.lu => "Script personnel".into(),
+            None => "À lire".into(),
+        }
+    }
+
+    pub fn debit(&self) -> String {
+        match self.profil.debit.as_str() {
+            "" => "Illimité".into(),
+            d => debit(d),
+        }
+    }
+
+    pub fn partage(&self) -> String {
+        match self.profil.partages.parse::<u64>() {
+            Ok(n) => nb(n, "appareil"),
+            Err(_) => "Illimité".into(),
+        }
+    }
 }
 
-pub async fn liste(ctx: Contexte) -> Page {
-    let routeur = ctx.routeur()?.clone();
-    let mut c = hotspot::connecter(&routeur).await?;
-    let profils = hotspot::profils(&mut c).await?;
-    let moniteur = hotspot::moniteur(&mut c).await?;
-    let scripts = ctx.app.base.scripts(routeur.id)?;
-    let mut temps = ctx.app.base.temps(routeur.id)?;
-    let lignes = profils
+/// Nombre de tickets jamais utilisés, par profil.
+pub(super) fn stocks(comptes: &[Utilisateur]) -> HashMap<String, usize> {
+    let mut stocks = HashMap::new();
+    for u in comptes.iter().filter(|u| u.etat() == Etat::Neuf && !u.systeme()) {
+        *stocks.entry(u.profil.clone()).or_default() += 1;
+    }
+    stocks
+}
+
+/// Profils utilisables pour des tickets, sans attendre les scripts encore inconnus.
+pub(super) async fn lignes(
+    app: &App,
+    routeur: i64,
+    c: &mut Client,
+    comptes: &[Utilisateur],
+) -> Result<Vec<LigneProfil>, ErreurWeb> {
+    let scripts = app.base.scripts(routeur)?;
+    let mut stocks = stocks(comptes);
+    Ok(hotspot::profils(c)
+        .await?
         .into_iter()
-        .map(|p| LigneForfait {
-            script_lu: scripts.contains_key(&p.id),
+        .map(|p| LigneProfil {
+            lu: scripts.contains_key(&p.id),
             forfait: scripts.get(&p.id).and_then(|s| Forfait::depuis_script(s)),
-            temps: temps.remove(&p.nom).unwrap_or_default(),
+            stock: stocks.remove(&p.nom).unwrap_or(0),
             profil: p,
         })
-        .collect();
-    afficher(PageForfaits { cadre: ctx.cadre("Forfaits", "forfaits")?, routeur, lignes, moniteur })
+        .collect())
 }
 
-pub async fn installer_moniteur(ctx: Contexte) -> Page {
-    let routeur = ctx.routeur()?;
-    let mut c = hotspot::connecter(routeur).await?;
-    hotspot::installer_moniteur(&mut c).await?;
-    Ok(ctx.aller(&format!("/r/{}/forfaits", routeur.id), "Contrôle des expirations actif."))
-}
-
-#[derive(Template)]
-#[template(path = "forfait.html")]
-struct PageForfait {
-    cadre: Cadre,
+page!(PageProfils, "bureau/profils.html", "mobile/profils.html" {
     routeur: Routeur,
+    lignes: Vec<LigneProfil>,
+    moniteur: Moniteur,
+    formulaire: Option<Formulaire>,
+});
+
+/// Formulaire ouvert par-dessus la liste.
+struct Formulaire {
     p: Profil,
     f: Forfait,
     temps: String,
@@ -79,7 +109,51 @@ struct PageForfait {
     script_etranger: bool,
     pools: Vec<String>,
     files: Vec<String>,
-    modes: [(Mode, &'static str); 5],
+}
+
+impl Formulaire {
+    fn modes(&self) -> [(Mode, &'static str); 5] {
+        MODES
+    }
+}
+
+pub async fn liste(ctx: Contexte) -> Page {
+    let c = hotspot::connecter(ctx.routeur()?).await?;
+    page_profils(ctx, c, None).await
+}
+
+async fn page_profils(
+    ctx: Contexte,
+    mut c: Client,
+    ouvert: Option<(Profil, Forfait, bool)>,
+) -> Page {
+    let routeur = ctx.routeur()?.clone();
+    let comptes = hotspot::utilisateurs(&mut c, None).await?;
+    let formulaire = match ouvert {
+        None => None,
+        Some((p, f, script_etranger)) => Some(Formulaire {
+            temps: ctx.app.base.temps(routeur.id)?.remove(&p.nom).unwrap_or_default(),
+            pools: hotspot::noms(&mut c, "/ip/pool").await?,
+            files: hotspot::noms(&mut c, "/queue/simple").await?,
+            p,
+            f,
+            script_etranger,
+        }),
+    };
+    afficher(PageProfils {
+        cadre: ctx.cadre("Profils", "profils"),
+        lignes: lignes(&ctx.app, routeur.id, &mut c, &comptes).await?,
+        moniteur: hotspot::moniteur(&mut c).await?,
+        routeur,
+        formulaire,
+    })
+}
+
+pub async fn installer_moniteur(ctx: Contexte) -> Page {
+    let routeur = ctx.routeur()?;
+    let mut c = hotspot::connecter(routeur).await?;
+    hotspot::installer_moniteur(&mut c).await?;
+    Ok(ctx.aller(&format!("/r/{}/profils", routeur.id), "Contrôle des expirations activé."))
 }
 
 const MODES: [(Mode, &str); 5] = [
@@ -93,7 +167,8 @@ const MODES: [(Mode, &str); 5] = [
 pub async fn nouveau(ctx: Contexte) -> Page {
     let p = Profil { partages: "1".into(), ..Default::default() };
     let f = Forfait { mode: Mode::BloquerEtVendre, validite: "1d".into(), ..Default::default() };
-    page_forfait(ctx, p, f, false).await
+    let c = hotspot::connecter(ctx.routeur()?).await?;
+    page_profils(ctx, c, Some((p, f, false))).await
 }
 
 pub async fn fiche(ctx: Contexte, Path((_, id)): Path<(i64, String)>) -> Page {
@@ -103,29 +178,12 @@ pub async fn fiche(ctx: Contexte, Path((_, id)): Path<(i64, String)>) -> Page {
     let script = script_connu(&ctx.app, routeur.id, &id, &mut c).await?;
     let f = Forfait::depuis_script(&script);
     let script_etranger = f.is_none() && !script.is_empty();
-    page_forfait(ctx, p, f.unwrap_or_default(), script_etranger).await
+    page_profils(ctx, c, Some((p, f.unwrap_or_default(), script_etranger))).await
 }
 
 async fn trouver(c: &mut Client, id: &str) -> Result<Profil, ErreurWeb> {
     let profil = hotspot::profils(c).await?.into_iter().find(|p| p.id == id);
-    profil.ok_or_else(|| ErreurWeb::introuvable("Ce forfait n'existe plus."))
-}
-
-async fn page_forfait(ctx: Contexte, p: Profil, f: Forfait, script_etranger: bool) -> Page {
-    let routeur = ctx.routeur()?.clone();
-    let mut c = hotspot::connecter(&routeur).await?;
-    let titre = if p.id.is_empty() { "Nouveau forfait" } else { "Modifier le forfait" };
-    afficher(PageForfait {
-        cadre: ctx.cadre(titre, "forfaits")?,
-        temps: ctx.app.base.temps(routeur.id)?.remove(&p.nom).unwrap_or_default(),
-        pools: hotspot::noms(&mut c, "/ip/pool").await?,
-        files: hotspot::noms(&mut c, "/queue/simple").await?,
-        modes: MODES,
-        routeur,
-        p,
-        f,
-        script_etranger,
-    })
+    profil.ok_or_else(|| ErreurWeb::introuvable("Ce profil n'existe plus."))
 }
 
 #[derive(Deserialize)]
@@ -151,18 +209,18 @@ pub async fn enregistrer(ctx: Contexte, Form(s): Form<Saisie>) -> Page {
     let routeur = ctx.routeur()?.clone();
     let prix = |texte: &str| match texte.trim() {
         "" => Ok(0),
-        t => t.parse::<u64>().map_err(|_| ErreurWeb::saisie("Prix invalide : écris un nombre entier.")),
+        t => t.replace([' ', '\u{a0}'], "").parse::<u64>().map_err(|_| ErreurWeb::saisie("Prix invalide : écrivez un nombre entier.")),
     };
     let forfait = Forfait {
         mode: Mode::depuis_code(&s.mode),
         prix: prix(&s.prix)?,
-        validite: lire_duree(&s.validite, "Validité")?,
+        validite: texte::lire_duree(&s.validite, "Validité")?,
         prix_vente: prix(&s.prix_vente)?,
         verrou_mac: s.verrou_mac.is_some(),
         verrou_serveur: s.verrou_serveur.is_some(),
     };
-    let temps = lire_duree(&s.temps, "Temps de connexion")?;
-    let profil = Profil {
+    let temps = texte::lire_duree(&s.temps, "Temps de connexion")?;
+    let mut profil = Profil {
         id: s.id,
         nom: s.nom.split_whitespace().collect::<Vec<_>>().join("-"),
         par_defaut: false,
@@ -170,10 +228,10 @@ pub async fn enregistrer(ctx: Contexte, Form(s): Form<Saisie>) -> Page {
         partages: match s.partages.trim() {
             "unlimited" => "unlimited".into(),
             t => t.parse::<u32>().ok().filter(|n| *n > 0).map(|n| n.to_string()).ok_or_else(
-                || ErreurWeb::saisie("Appareils par ticket : écris un nombre, ou unlimited."),
+                || ErreurWeb::saisie("Appareils par ticket : écrivez un nombre, ou unlimited."),
             )?,
         },
-        debit: s.debit.trim().to_string(),
+        debit: texte::lire_debit(&s.debit)?,
         file_parente: s.file,
     };
     // Le nom est écrit dans un script du routeur : seuls des caractères sûrs sont acceptés.
@@ -186,8 +244,12 @@ pub async fn enregistrer(ctx: Contexte, Form(s): Form<Saisie>) -> Page {
     let (ancien_nom, ancien_script) = if profil.id.is_empty() {
         (String::new(), String::new())
     } else {
-        let nom = trouver(&mut c, &profil.id).await?.nom;
-        (nom, script_connu(&ctx.app, routeur.id, &profil.id, &mut c).await?)
+        let ancien = trouver(&mut c, &profil.id).await?;
+        // "2M" et "2M/2M" s'affichent pareil : sans changement, on garde l'écriture du routeur.
+        if debit(&ancien.debit) == debit(&profil.debit) {
+            profil.debit = ancien.debit;
+        }
+        (ancien.nom, script_connu(&ctx.app, routeur.id, &profil.id, &mut c).await?)
     };
     let script = choisir_script(
         &ancien_nom,
@@ -212,7 +274,8 @@ pub async fn enregistrer(ctx: Contexte, Form(s): Form<Saisie>) -> Page {
         Ok::<_, ErreurWeb>(())
     })
     .await??;
-    Ok(ctx.aller(&format!("/r/{id}/forfaits"), format!("Forfait « {nom} » enregistré.")))
+    ctx.noter(format!("Profil « {nom} » enregistré"));
+    Ok(ctx.aller(&format!("/r/{id}/profils"), format!("Profil « {nom} » enregistré.")))
 }
 
 /// Décide du script à envoyer. `None` : laisser celui du routeur intact.
@@ -237,25 +300,26 @@ fn choisir_script(
 pub async fn relire(ctx: Contexte, Path((_, id)): Path<(i64, String)>) -> Page {
     let routeur = ctx.routeur()?;
     ctx.app.base.oublier_script(routeur.id, &id)?;
-    Ok(ctx.aller(&format!("/r/{}/forfaits/{id}", routeur.id), "Forfait relu sur le routeur."))
+    Ok(ctx.aller(&format!("/r/{}/profils/{id}", routeur.id), "Profil relu sur le routeur."))
 }
 
 pub async fn supprimer(ctx: Contexte, Path((_, id)): Path<(i64, String)>) -> Page {
     let routeur = ctx.routeur()?;
-    let adresse = format!("/r/{}/forfaits", routeur.id);
+    let adresse = format!("/r/{}/profils", routeur.id);
     let mut c = hotspot::connecter(routeur).await?;
     let profil = trouver(&mut c, &id).await?;
     let comptes = hotspot::utilisateurs(&mut c, Some(&profil.nom)).await?.len();
     if comptes > 0 {
         return Ok(ctx.aller_erreur(
             &adresse,
-            format!("« {} » a encore {comptes} compte(s) : il n'a pas été supprimé.", profil.nom),
+            format!("« {} » a encore {} : il n'a pas été supprimé.", profil.nom, nb(comptes, "ticket")),
         ));
     }
     hotspot::supprimer_profil(&mut c, &id).await?;
     ctx.app.base.oublier_script(routeur.id, &id)?;
     ctx.app.base.definir_temps(routeur.id, &profil.nom, "")?;
-    Ok(ctx.aller(&adresse, format!("Forfait « {} » supprimé.", profil.nom)))
+    ctx.noter(format!("Profil « {} » supprimé", profil.nom));
+    Ok(ctx.aller(&adresse, format!("Profil « {} » supprimé.", profil.nom)))
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-//! Mot de passe de l'application : première utilisation, connexion, changement.
+//! Connexion à l'application, et choix du mot de passe à la première utilisation.
 
 use super::*;
 use axum::Form;
@@ -9,14 +9,22 @@ const ECHECS_MAX: u32 = 8;
 const ATTENTE: Duration = Duration::from_secs(60);
 
 #[derive(Template)]
-#[template(path = "acces.html")]
+#[template(path = "commun/acces.html")]
 struct PageAcces {
     installation: bool,
+    utilisateur: String,
     erreur: Option<String>,
+}
+
+impl DeuxDessins for PageAcces {
+    fn html(self) -> askama::Result<String> {
+        self.render()
+    }
 }
 
 #[derive(Deserialize)]
 pub struct Saisie {
+    utilisateur: String,
     mot_de_passe: String,
     #[serde(default)]
     confirmation: String,
@@ -26,7 +34,7 @@ pub async fn installation(State(app): State<Arc<App>>) -> Page {
     if app.base.mot_de_passe_defini()? {
         return Ok(Redirect::to("/connexion").into_response());
     }
-    afficher(PageAcces { installation: true, erreur: None })
+    afficher(PageAcces { installation: true, utilisateur: "admin".into(), erreur: None })
 }
 
 pub async fn installer(
@@ -40,26 +48,35 @@ pub async fn installer(
     if !client.ip().to_canonical().is_loopback() {
         return Err(ErreurWeb::new(
             StatusCode::FORBIDDEN,
-            "Choisis d'abord le mot de passe depuis l'ordinateur.",
+            "Choisissez d'abord le mot de passe depuis l'ordinateur.",
         ));
     }
-    if let Err(erreur) = verifier_nouveau(&s) {
-        return afficher(PageAcces { installation: true, erreur: Some(erreur) });
+    let utilisateur = s.utilisateur.trim().to_string();
+    let verdict = if utilisateur.is_empty() {
+        Err("Donnez un nom d'utilisateur.".to_string())
+    } else {
+        verifier_nouveau(&s.mot_de_passe, &s.confirmation)
+    };
+    if let Err(erreur) = verdict {
+        return afficher(PageAcces { installation: true, utilisateur, erreur: Some(erreur) });
     }
+    app.base.definir_preferences(&Preferences { utilisateur, ..app.base.preferences()? })?;
     definir(&app, s.mot_de_passe).await?;
-    Ok(avec_session(&app))
+    avec_session(&app)
 }
 
 pub async fn connexion(State(app): State<Arc<App>>) -> Page {
     if !app.base.mot_de_passe_defini()? {
         return Ok(Redirect::to("/installation").into_response());
     }
-    afficher(PageAcces { installation: false, erreur: None })
+    afficher(PageAcces { installation: false, utilisateur: String::new(), erreur: None })
 }
 
 pub async fn connecter(State(app): State<Arc<App>>, Form(s): Form<Saisie>) -> Page {
+    let saisi = s.utilisateur.trim().to_string();
     let refuser = |texte: &str| {
-        afficher(PageAcces { installation: false, erreur: Some(texte.to_string()) })
+        let erreur = Some(texte.to_string());
+        afficher(PageAcces { installation: false, utilisateur: saisi.clone(), erreur })
     };
     // Compté avant la vérification, pour que des essais simultanés comptent aussi.
     let bloque = {
@@ -74,13 +91,15 @@ pub async fn connecter(State(app): State<Arc<App>>, Form(s): Form<Saisie>) -> Pa
         bloque
     };
     if bloque {
-        return refuser("Trop d'essais. Attends une minute.");
+        return refuser("Trop d'essais. Attendez une minute.");
     }
-    if !verifier(&app, s.mot_de_passe).await? {
-        return refuser("Mot de passe incorrect.");
+    // Le mot de passe est toujours vérifié : la durée ne dit pas si le nom existe.
+    let nom_juste = saisi.to_lowercase() == app.base.preferences()?.utilisateur.to_lowercase();
+    if !verifier(&app, s.mot_de_passe).await? || !nom_juste {
+        return refuser("Nom d'utilisateur ou mot de passe incorrect.");
     }
     *app.echecs.lock().unwrap_or_else(|e| e.into_inner()) = (0, None);
-    Ok(avec_session(&app))
+    avec_session(&app)
 }
 
 pub async fn deconnexion(ctx: Contexte) -> Response {
@@ -88,32 +107,11 @@ pub async fn deconnexion(ctx: Contexte) -> Response {
     Redirect::to("/connexion").into_response()
 }
 
-#[derive(Deserialize)]
-pub struct Changement {
-    actuel: String,
-    mot_de_passe: String,
-    confirmation: String,
-}
-
-pub async fn changer_mot_de_passe(ctx: Contexte, Form(s): Form<Changement>) -> Page {
-    if !verifier(&ctx.app, s.actuel).await? {
-        return Ok(ctx.aller_erreur("/reglages", "Le mot de passe actuel est incorrect."));
+pub(super) fn verifier_nouveau(mot_de_passe: &str, confirmation: &str) -> Result<(), String> {
+    if mot_de_passe.chars().count() < LONGUEUR_MIN {
+        return Err(format!("Choisissez un mot de passe d'au moins {LONGUEUR_MIN} caractères."));
     }
-    let saisie = Saisie { mot_de_passe: s.mot_de_passe, confirmation: s.confirmation };
-    if let Err(erreur) = verifier_nouveau(&saisie) {
-        return Ok(ctx.aller_erreur("/reglages", erreur));
-    }
-    definir(&ctx.app, saisie.mot_de_passe).await?;
-    // Les autres appareils doivent se reconnecter.
-    ctx.app.sessions().retain(|jeton, _| *jeton == ctx.jeton);
-    Ok(ctx.aller("/reglages", "Mot de passe changé."))
-}
-
-fn verifier_nouveau(s: &Saisie) -> Result<(), String> {
-    if s.mot_de_passe.chars().count() < LONGUEUR_MIN {
-        return Err(format!("Choisis au moins {LONGUEUR_MIN} caractères."));
-    }
-    if s.mot_de_passe != s.confirmation {
+    if mot_de_passe != confirmation {
         return Err("Les deux mots de passe sont différents.".into());
     }
     Ok(())
@@ -121,23 +119,23 @@ fn verifier_nouveau(s: &Saisie) -> Result<(), String> {
 
 // Le calcul de l'empreinte est lent exprès : on le fait hors du serveur web.
 
-async fn verifier(app: &Arc<App>, mot_de_passe: String) -> Result<bool, ErreurWeb> {
+pub(super) async fn verifier(app: &Arc<App>, mot_de_passe: String) -> Result<bool, ErreurWeb> {
     let app = app.clone();
     let travail = tokio::task::spawn_blocking(move || app.base.verifier_mot_de_passe(&mot_de_passe));
     Ok(travail.await.map_err(anyhow::Error::from)??)
 }
 
-async fn definir(app: &Arc<App>, mot_de_passe: String) -> Result<(), ErreurWeb> {
+pub(super) async fn definir(app: &Arc<App>, mot_de_passe: String) -> Result<(), ErreurWeb> {
     let app = app.clone();
     let travail = tokio::task::spawn_blocking(move || app.base.definir_mot_de_passe(&mot_de_passe));
     Ok(travail.await.map_err(anyhow::Error::from)??)
 }
 
-fn avec_session(app: &App) -> Response {
+fn avec_session(app: &App) -> Page {
     let cookie = format!(
         "{COOKIE}={}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}",
-        app.ouvrir_session(),
-        DUREE_SESSION.as_secs()
+        app.ouvrir_session(app.base.preferences()?.deconnexion),
+        DUREE_COOKIE.as_secs()
     );
-    ([(header::SET_COOKIE, cookie)], Redirect::to("/")).into_response()
+    Ok(([(header::SET_COOKIE, cookie)], Redirect::to("/")).into_response())
 }

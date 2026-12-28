@@ -1,0 +1,1 @@
+{% for b in barres %}<div{% if b.actuelle %} class="actuelle"{% endif %}><span>{{ b.valeur() }}</span><svg height="{{ b.hauteur(hauteur) }}" aria-hidden="true"></svg><span class="doux">{{ b.nom }}</span></div>{% endfor %}

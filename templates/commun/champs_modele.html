@@ -1,0 +1,13 @@
+<fieldset><legend>Format d’impression</legend>
+  <div class="papiers">{% for p in crate::preferences::Papier::TOUS %}<label class="choix"><input type="radio" name="papier" value="{{ p.cle() }}"{% if p == m.papier %} checked{% endif %}>{{ p.texte() }}</label>{% endfor %}</div>
+</fieldset>
+<fieldset><legend>Couleur du ticket</legend>
+  <div class="couleurs">{% for c in crate::preferences::Couleur::TOUTES %}<label class="choix {{ c.cle() }}"><input type="radio" name="couleur" value="{{ c.cle() }}"{% if c == m.couleur %} checked{% endif %}>{{ c.texte() }}</label>{% endfor %}</div>
+</fieldset>
+<label class="champ">Titre du ticket<input name="titre" maxlength="22" value="{{ m.titre }}" placeholder="Nom du Wi-Fi du routeur"></label>
+<label class="champ">Texte du bas<input name="pied" maxlength="40" value="{{ m.pied }}" placeholder="Connexion sur son adresse"></label>
+<div class="cases">
+  <label class="case"><input type="checkbox" name="prix"{% if m.prix %} checked{% endif %}>Afficher le prix</label>
+  <label class="case"><input type="checkbox" name="duree"{% if m.duree %} checked{% endif %}>Afficher la durée</label>
+  <label class="case"><input type="checkbox" name="qr"{% if m.qr %} checked{% endif %}>Ajouter un QR code</label>
+</div>

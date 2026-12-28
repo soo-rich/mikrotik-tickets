@@ -1,0 +1,22 @@
+{% extends "mobile/base.html" %}
+{% block titre %}{{ routeur.nom }}{% endblock %}
+{% block sous_titre %}{{ sous_titre }}{% endblock %}
+{% block contenu %}
+{% if a_synchroniser %}<p class="doux" data-synchro="/r/{{ routeur.id }}/ventes/synchroniser?auto=true" hidden></p>{% endif %}
+{% match direct %}
+{% when Err(e) %}<p class="message erreur">{{ e }}</p>
+{% when Ok(d) %}{% if !d.bas.is_empty() %}<p class="message alerte">Stock bas : {% for (nom, n) in d.bas %}{% if !loop.first %}, {% endif %}{{ nom }} ({{ n }}){% endfor %}.</p>{% endif %}
+{% endmatch %}
+<section class="bloc">
+  <div class="entre"><div><h2>Vendu aujourd’hui</h2><span class="grand">{{ cadre.argent(jour.montant) }}</span></div><span class="doux">{{ crate::web::nb(jour.nombre, "ticket") }}</span></div>
+  {% let hauteur = 84 %}
+  <div class="graphique" role="group" aria-label="Ventes des 7 derniers jours">{% include "commun/barres.html" %}</div>
+</section>
+<a class="bouton plein haut" href="/r/{{ routeur.id }}/generer">{{ cadre.icone("ajouter")|safe }}Générer des tickets</a>
+{% if let Ok(d) = direct %}
+<section class="liste">
+  <div class="entre"><h2>{% if d.clients.is_empty() %}Aucun client connecté{% else %}{{ crate::web::nb(d.clients.len(), "client connecté") }}{% endif %}</h2>{% if !d.clients.is_empty() %}<a class="lien" href="/r/{{ routeur.id }}/connectes">Tout voir</a>{% endif %}</div>
+  {% for c in d.clients.iter().take(4) %}<div class="rang"><div><span class="code">{{ c.code }}</span><span class="doux">{{ c.profil }}</span></div><span>{% if c.reste != "illimité" %}reste {% endif %}{{ c.reste }}</span></div>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

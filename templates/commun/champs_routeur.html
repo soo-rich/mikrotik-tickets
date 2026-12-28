@@ -1,0 +1,11 @@
+<label class="champ">Nom du routeur<input name="nom" value="{{ f.nom }}" placeholder="Boutique" required></label>
+<label class="champ">Adresse IP ou DNS<input name="hote" value="{{ f.hote }}" placeholder="192.168.88.1" required autocapitalize="none"></label>
+<label class="champ">Utilisateur API<input name="utilisateur" value="{{ f.utilisateur }}" placeholder="admin" required autocomplete="off" autocapitalize="none"></label>
+<label class="champ">Mot de passe API<input type="password" name="mot_de_passe" autocomplete="new-password"{% if f.id != 0 %} placeholder="Laisser vide pour ne pas changer"{% endif %}></label>
+<label class="champ">Adresse de la page de connexion<input name="dns" value="{{ f.dns }}" placeholder="boutique.wifi" autocapitalize="none"></label>
+<details class="options"><summary>Plus d’options</summary>
+  <div class="pile">
+    <label class="champ">Nom du Wi-Fi sur les tickets<input name="hotspot" value="{{ f.hotspot }}" placeholder="Boutique WiFi"></label>
+    <label class="champ">Téléphone sur les tickets<input name="telephone" value="{{ f.telephone }}" inputmode="tel"></label>
+  </div>
+</details>

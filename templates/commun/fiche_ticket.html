@@ -1,0 +1,27 @@
+{% if !u.id.is_empty() %}
+<p class="doux"><span class="badge {{ u.etat().cle() }}">{{ u.etat().texte() }}</span>{% if let Some(e) = u.expiration() %} Expire le {{ e.format("%d/%m/%Y à %H:%M") }}.{% endif %} Utilisé {{ crate::duree::en_francais(u.temps_utilise) }}, {{ crate::web::octets(u.octets_utilises) }}.</p>
+{% endif %}
+<form method="post" class="pile" data-attente="Enregistrement…">
+  <div class="sections-ticket pile">
+    <label class="champ">Code<input name="nom" value="{{ u.nom }}" required autocomplete="off" autocapitalize="none"></label>
+    <label class="champ">Mot de passe <small>identique au code pour un ticket à code unique</small><input name="mot_de_passe" value="{{ u.mot_de_passe }}" autocomplete="off" autocapitalize="none"></label>
+    <label class="champ">Profil<select name="profil">{% for p in profils %}<option{% if *p == u.profil %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+    <label class="champ">Temps de connexion <small>vide : {% if u.id.is_empty() %}celui du profil{% else %}illimité{% endif %}</small><input name="temps" value="{{ u.temps_limite }}" placeholder="5 heures"></label>
+    <div class="champ"><label for="donnees">Limite de données <small>vide : illimité</small></label>
+      <span class="groupe"><input id="donnees" name="donnees" inputmode="decimal" value="{% if u.octets_limite > 0 %}{{ (*(&u.octets_limite) as f64) / 1048576.0 }}{% endif %}"><select name="unite" aria-label="Unité"><option value="mo">Mo</option><option value="go">Go</option></select></span>
+    </div>
+    <label class="champ">Serveur<select name="serveur">{% for s in serveurs %}<option value="{{ s }}"{% if *s == u.serveur %} selected{% endif %}>{% if s == "all" %}Tous{% else %}{{ s }}{% endif %}</option>{% endfor %}</select></label>
+    <label class="champ">Adresse MAC <small>facultatif</small><input name="mac" value="{{ u.mac }}" placeholder="AA:BB:CC:DD:EE:FF"></label>
+    <label class="champ">Commentaire{% if !u.id.is_empty() %} <small>son début fixe l'expiration : une date, ou « vc- » avant la première connexion</small>{% endif %}<input name="commentaire" value="{{ u.commentaire }}"></label>
+  </div>
+  <div><button class="bouton plein haut">Enregistrer</button></div>
+</form>
+{% if !u.id.is_empty() %}
+<form method="post" action="/r/{{ routeur.id }}/tickets" class="boutons">
+  <input type="hidden" name="id" value="{{ u.id }}">
+  <button class="bouton" formaction="/r/{{ routeur.id }}/imprimer">Imprimer</button>
+  {% if u.desactive %}<button class="bouton" name="action" value="activer">Activer</button>{% else %}<button class="bouton" name="action" value="desactiver">Désactiver</button>{% endif %}
+  <button class="bouton" name="action" value="zero" data-confirme="Confirmer la remise à zéro">Remettre à zéro</button>
+  <button class="bouton danger" name="action" value="supprimer" data-confirme="Confirmer la suppression">Supprimer</button>
+</form>
+{% endif %}

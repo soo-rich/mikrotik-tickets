@@ -1,0 +1,25 @@
+<div class="champ"><label for="quantite">Nombre de tickets</label>
+  <div class="quantite">
+    <button type="button" class="bouton" data-ajouter="-5" aria-label="Moins">−</button>
+    <input type="number" id="quantite" name="quantite" value="20" min="1" max="500" required>
+    <button type="button" class="bouton" data-ajouter="5" aria-label="Plus">+</button>
+  </div>
+</div>
+<fieldset><legend>Profil</legend>
+  <div class="deux">
+    {% for p in profils %}
+    <label class="choix profil"><input type="radio" name="profil" value="{{ p.profil.nom }}" required{% if let Some(x) = p.prix() %} data-prix="{{ x }}"{% endif %}{% if loop.first %} checked{% endif %}><span>{{ p.profil.nom }}</span><span>{% if let Some(x) = p.prix() %}{{ cadre.argent(x) }}{% endif %}</span></label>
+    {% endfor %}
+  </div>
+  {% if profils.is_empty() %}<p class="message alerte">Ce routeur n'a pas encore de profil. <a href="/r/{{ routeur.id }}/profils/nouveau">Créez-en un</a> d'abord.</p>{% endif %}
+</fieldset>
+<fieldset><legend>Connexion du client</legend>
+  <div class="deux">
+    <label class="choix"><input type="radio" name="genre" value="unique" checked>Code unique</label>
+    <label class="choix"><input type="radio" name="genre" value="deux">Nom + mot de passe</label>
+  </div>
+</fieldset>
+<div class="deux">
+  <label class="champ">Longueur du code<select name="longueur">{% for n in [4, 5, 6, 8, 10] %}<option value="{{ n }}"{% if *n == 6 %} selected{% endif %}>{{ n }} caractères</option>{% endfor %}</select></label>
+  <label class="champ">Préfixe (facultatif)<input name="prefixe" maxlength="10" pattern="[A-Za-z0-9\-]*" placeholder="BT" autocomplete="off"></label>
+</div>

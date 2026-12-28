@@ -1,0 +1,35 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}Les tickets vendus sur le routeur {{ routeur.nom }}. Dernière lecture : {{ derniere }}.{% endblock %}
+{% block actions %}
+<div class="boutons">
+  <form method="post" action="/r/{{ routeur.id }}/ventes/synchroniser" data-attente="Lecture…"><button class="bouton">Actualiser</button></form>
+  <a class="bouton" href="/r/{{ routeur.id }}/ventes/export.csv?periode={{ cle }}">{{ cadre.icone("envoyer")|safe }}Exporter</a>
+</div>
+{% endblock %}
+{% block contenu %}
+{% if a_synchroniser %}<p class="doux" data-synchro="/r/{{ routeur.id }}/ventes/synchroniser?auto=true" hidden></p>{% endif %}
+<form method="get" class="boutons" aria-label="Période">
+  {% for o in onglets %}<a class="onglet" href="?periode={{ o.cle }}"{% if o.actif %} aria-current="true"{% endif %}>{{ o.nom }}</a>{% endfor %}
+  {% if !anciens.is_empty() %}<select class="mois" name="periode" data-envoi aria-label="Un autre mois"><option value="">Autre mois</option>{% for o in anciens %}<option value="{{ o.cle }}"{% if o.actif %} selected{% endif %}>{{ o.nom }}</option>{% endfor %}</select>{% endif %}
+</form>
+<section class="vendu total">
+  <div><h2>{{ titre }}</h2><span class="grand">{{ cadre.argent(total.montant) }}</span><span class="doux">{{ crate::web::nb(total.nombre, "ticket") }}</span></div>
+  {% let hauteur = 200 %}
+  <div class="graphique" role="group" aria-label="Ventes par période">{% include "commun/barres.html" %}</div>
+</section>
+<section class="section">
+  <h2>Par profil</h2>
+  {% if profils.is_empty() %}<p class="doux">Aucune vente sur cette période.</p>{% else %}
+  <div class="defile"><table>
+    <thead><tr><th scope="col">Profil</th><th scope="col" class="droite">Prix</th><th scope="col" class="droite">Vendus</th><th scope="col" class="droite">Montant</th><th scope="col" class="apres">Part des ventes</th></tr></thead>
+    <tbody>{% for l in profils %}<tr><th scope="row" class="fort">{{ l.total.nom }}</th><td class="droite">{{ cadre.argent(l.prix) }}</td><td class="droite">{{ l.total.nombre }}</td><td class="droite fort">{{ cadre.argent(l.total.montant) }}</td><td class="apres"><div class="part"><svg class="jauge" aria-hidden="true"><rect width="{{ l.part }}%" height="8" rx="4"/></svg><span>{{ l.part }} %</span></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <details class="options"><summary>Voir chaque vente</summary>
+    <div class="defile"><table>
+      <thead><tr><th scope="col">Date</th><th scope="col">Heure</th><th scope="col">Code</th><th scope="col">Profil</th><th scope="col">Appareil (MAC)</th><th scope="col" class="droite">Prix</th></tr></thead>
+      <tbody>{% for v in ventes %}<tr><td>{{ v.date }}</td><td>{{ v.heure }}</td><td class="code">{{ v.utilisateur }}</td><td>{{ v.profil }}</td><td><span class="ip">{{ v.mac }}</span></td><td class="droite">{{ cadre.argent(v.prix) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,3 @@
+<a href="/r/{{ routeur.id }}/profils/{{ l.profil.id }}">{% if l.lu %}Modifier{% else %}Lire et modifier (30 s environ){% endif %}</a>
+{% if l.lu %}<form method="post" action="/r/{{ routeur.id }}/profils/{{ l.profil.id }}/relire" data-attente="Lecture, 30 s environ…"><button title="Après une modification dans Winbox">Relire sur le routeur</button></form>{% endif %}
+{% if !l.profil.par_defaut %}<form method="post" action="/r/{{ routeur.id }}/profils/{{ l.profil.id }}/supprimer"><button class="danger" data-confirme="Confirmer la suppression">Supprimer</button></form>{% endif %}

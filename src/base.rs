@@ -1,11 +1,13 @@
 //! Base de données locale (SQLite) : routeurs, forfaits et ventes.
 
+use crate::preferences::{Modele, Preferences};
 use anyhow::{Context, Result, anyhow};
 use argon2::{
     Argon2,
     password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -53,10 +55,18 @@ CREATE TABLE IF NOT EXISTS ventes (
     commentaire TEXT NOT NULL,
     UNIQUE (routeur_id, date, heure, utilisateur)
 );
+-- Ce que l'application a fait sur le routeur, pour le journal.
+CREATE TABLE IF NOT EXISTS evenements (
+    routeur_id INTEGER NOT NULL REFERENCES routeurs(id) ON DELETE CASCADE,
+    moment TEXT NOT NULL,
+    texte TEXT NOT NULL
+);
 ";
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Routeur {
+    #[serde(skip)]
     pub id: i64,
     pub nom: String,
     pub hote: String,
@@ -66,7 +76,6 @@ pub struct Routeur {
     pub hotspot: String,
     /// Adresse de la page de connexion du hotspot.
     pub dns: String,
-    pub monnaie: String,
     pub telephone: String,
 }
 
@@ -163,6 +172,27 @@ impl Base {
         Ok(())
     }
 
+    /// Lit un réglage enregistré en JSON. Absent ou illisible : les valeurs par défaut.
+    fn reglage_json<T: DeserializeOwned + Default>(&self, cle: &str) -> Result<T> {
+        Ok(self.reglage(cle)?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default())
+    }
+
+    pub fn preferences(&self) -> Result<Preferences> {
+        self.reglage_json("preferences")
+    }
+
+    pub fn definir_preferences(&self, p: &Preferences) -> Result<()> {
+        self.regler("preferences", &serde_json::to_string(p)?)
+    }
+
+    pub fn modele(&self) -> Result<Modele> {
+        self.reglage_json("modele")
+    }
+
+    pub fn definir_modele(&self, m: &Modele) -> Result<()> {
+        self.regler("modele", &serde_json::to_string(m)?)
+    }
+
     pub fn mot_de_passe_defini(&self) -> Result<bool> {
         Ok(self.reglage("mot_de_passe")?.is_some())
     }
@@ -217,16 +247,16 @@ impl Base {
         let sql = self.sql();
         if r.id == 0 {
             sql.execute(
-                "INSERT INTO routeurs (nom, hote, utilisateur, mot_de_passe, hotspot, dns, monnaie, telephone)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                params![r.nom, r.hote, r.utilisateur, r.mot_de_passe, r.hotspot, r.dns, r.monnaie, r.telephone],
+                "INSERT INTO routeurs (nom, hote, utilisateur, mot_de_passe, hotspot, dns, telephone)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![r.nom, r.hote, r.utilisateur, r.mot_de_passe, r.hotspot, r.dns, r.telephone],
             )?;
             return Ok(sql.last_insert_rowid());
         }
         sql.execute(
             "UPDATE routeurs SET nom = ?2, hote = ?3, utilisateur = ?4, mot_de_passe = ?5,
-                    hotspot = ?6, dns = ?7, monnaie = ?8, telephone = ?9 WHERE id = ?1",
-            params![r.id, r.nom, r.hote, r.utilisateur, r.mot_de_passe, r.hotspot, r.dns, r.monnaie, r.telephone],
+                    hotspot = ?6, dns = ?7, telephone = ?8 WHERE id = ?1",
+            params![r.id, r.nom, r.hote, r.utilisateur, r.mot_de_passe, r.hotspot, r.dns, r.telephone],
         )?;
         Ok(r.id)
     }
@@ -311,15 +341,15 @@ impl Base {
         Ok(ajouts)
     }
 
-    /// Ventes dont la date commence par `periode` : "2026", "2026-12" ou "2026-12-25".
-    pub fn ventes(&self, routeur: i64, periode: &str) -> Result<Vec<Vente>> {
+    /// Ventes du jour `debut` au jour `fin` compris ("2026-12-25"), la plus récente d'abord.
+    pub fn ventes(&self, routeur: i64, debut: &str, fin: &str) -> Result<Vec<Vente>> {
         let sql = self.sql();
         let mut requete = sql.prepare(
             "SELECT date, heure, utilisateur, prix, ip, mac, validite, profil, commentaire
-             FROM ventes WHERE routeur_id = ?1 AND substr(date, 1, length(?2)) = ?2
+             FROM ventes WHERE routeur_id = ?1 AND date BETWEEN ?2 AND ?3
              ORDER BY date DESC, heure DESC",
         )?;
-        let lignes = requete.query_map(params![routeur, periode], |l| {
+        let lignes = requete.query_map(params![routeur, debut, fin], |l| {
             Ok(Vente {
                 date: l.get(0)?,
                 heure: l.get(1)?,
@@ -335,6 +365,7 @@ impl Base {
         Ok(lignes.collect::<Result<_, _>>()?)
     }
 
+    /// Total des ventes dont la date commence par `periode` : "2026-12" ou "2026-12-25".
     pub fn total(&self, routeur: i64, periode: &str) -> Result<Total> {
         Ok(self.sql().query_row(
             "SELECT ?2, count(*), coalesce(sum(prix), 0) FROM ventes
@@ -352,6 +383,28 @@ impl Base {
              WHERE routeur_id = ?1 GROUP BY mois ORDER BY mois DESC",
         )?;
         let lignes = requete.query_map([routeur], lire_total)?;
+        Ok(lignes.collect::<Result<_, _>>()?)
+    }
+
+    // --- Journal de l'application ---
+
+    pub fn noter(&self, routeur: i64, texte: &str) -> Result<()> {
+        let moment = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        self.sql().execute(
+            "INSERT INTO evenements VALUES (?1, ?2, ?3)",
+            params![routeur, moment, texte],
+        )?;
+        Ok(())
+    }
+
+    /// Les 300 derniers événements : (moment, texte), le plus récent d'abord.
+    pub fn evenements(&self, routeur: i64) -> Result<Vec<(String, String)>> {
+        let sql = self.sql();
+        let mut requete = sql.prepare(
+            "SELECT moment, texte FROM evenements WHERE routeur_id = ?1
+             ORDER BY moment DESC, rowid DESC LIMIT 300",
+        )?;
+        let lignes = requete.query_map([routeur], |l| Ok((l.get(0)?, l.get(1)?)))?;
         Ok(lignes.collect::<Result<_, _>>()?)
     }
 
@@ -380,7 +433,6 @@ fn lire_routeur(l: &Row) -> rusqlite::Result<Routeur> {
         mot_de_passe: l.get("mot_de_passe")?,
         hotspot: l.get("hotspot")?,
         dns: l.get("dns")?,
-        monnaie: l.get("monnaie")?,
         telephone: l.get("telephone")?,
     })
 }
@@ -427,10 +479,14 @@ mod tests {
         assert_eq!(base.ajouter_ventes(id, &ventes).unwrap(), 0);
         let total = base.total(id, "2026-12").unwrap();
         assert_eq!((total.nombre, total.montant), (2, 700));
-        assert_eq!(base.ventes(id, "2026-12-02").unwrap().len(), 1);
+        assert_eq!(base.ventes(id, "2026-12-01", "2026-12-02").unwrap().len(), 2);
         assert_eq!(base.totaux_par_mois(id).unwrap()[0].nom, "2026-12");
 
+        base.noter(id, "essai").unwrap();
+        assert_eq!(base.evenements(id).unwrap()[0].1, "essai");
+
         base.supprimer_routeur(id).unwrap();
+        assert!(base.evenements(id).unwrap().is_empty());
         assert_eq!(base.total(id, "").unwrap().nombre, 0);
     }
 }

@@ -1,0 +1,31 @@
+{% extends "mobile/base.html" %}
+{% block contenu %}
+<input type="search" data-recherche aria-label="Chercher un code, un profil ou un lot" placeholder="Chercher un code" value="{{ filtre.q }}">
+<div class="filtres" role="group" aria-label="Filtrer par état">
+  <button type="button" class="onglet" data-onglet="" aria-pressed="true">Tous</button>
+  <button type="button" class="onglet" data-onglet="neuf" aria-pressed="false">Disponibles</button>
+  <button type="button" class="onglet" data-onglet="encours" aria-pressed="false">En cours</button>
+  <button type="button" class="onglet" data-onglet="expire" aria-pressed="false">Expirés</button>
+  {% if desactives %}<button type="button" class="onglet" data-onglet="desactive" aria-pressed="false">Désactivés</button>{% endif %}
+</div>
+<div class="liste" data-liste data-par-page="50">
+  {% for l in lignes %}
+  <button type="button" class="rang" data-genre="{{ l.etat.cle() }}" data-texte="{{ l.u.nom }} {{ l.u.profil }} {{ l.u.commentaire }}" data-ticket="{{ l.u.nom }}" data-id="{{ l.u.id }}" data-mdp="{{ l.u.mot_de_passe_distinct() }}" data-profil="{{ l.u.profil }}" data-prix="{{ l.prix }}" data-statut="{{ l.etat.texte() }}" data-expire="{% if let Some(e) = l.u.expiration() %}{{ e.format("%d/%m/%Y à %H:%M") }}{% endif %}">
+    <span><span class="code">{{ l.u.nom }}</span><span class="doux">{{ l.u.profil }}{% if !l.prix.is_empty() %}, {{ l.prix }}{% endif %}</span></span><span class="badge {{ l.etat.cle() }}">{{ l.etat.texte() }}</span>
+  </button>
+  {% endfor %}
+</div>
+<p class="vide" data-vide hidden>Aucun ticket ne correspond.</p>
+<div class="pages" data-pages hidden><button type="button" class="bouton" data-page="-1">Précédent</button><span class="doux"></span><button type="button" class="bouton" data-page="1">Suivant</button></div>
+<div class="deux"><a class="bouton" href="/r/{{ routeur.id }}/lots">Voir les lots</a><a class="bouton" href="/r/{{ routeur.id }}/tickets/nouveau">Créer à la main</a></div>
+{% endblock %}
+{% block voile %}
+<dialog class="feuillet" data-adresse="/r/{{ routeur.id }}/tickets" aria-label="Ticket"><div>
+  <div class="entre"><h2>Ticket</h2><button type="button" class="carre" data-fermer-feuillet aria-label="Fermer">{{ cadre.icone("fermer")|safe }}</button></div>
+  <div class="ticket"><div class="haut-ticket"><span data-profil></span><span data-prix-ticket></span></div><div class="code"></div><div class="mdp"></div><div class="pied">{{ pied }}</div></div>
+  <p class="doux" data-expire></p>
+  <button type="button" class="bouton plein haut" data-partager>{{ cadre.icone("envoyer")|safe }}Envoyer au client</button>
+  <div class="deux"><button type="button" class="bouton" data-copier>Copier le code</button><form method="post" action="/r/{{ routeur.id }}/imprimer"><input type="hidden" name="id"><button class="bouton">{{ cadre.icone("imprimer")|safe }}Imprimer</button></form></div>
+  <a class="lien" data-fiche href="">Modifier ou supprimer</a>
+</div></dialog>
+{% endblock %}

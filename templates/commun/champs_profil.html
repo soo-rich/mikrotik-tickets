@@ -1,0 +1,27 @@
+<input type="hidden" name="id" value="{{ f.p.id }}">
+{% if f.script_etranger %}
+<p class="message alerte">Ce profil a sur le routeur un script de connexion qui ne vient pas de Mikhmon. Il est conservé : le prix et la validité ne sont alors pas appliqués.</p>
+<label class="case"><input type="checkbox" name="remplacer_script"> Remplacer ce script</label>
+{% endif %}
+<label class="champ">Nom du profil<input name="nom" value="{{ f.p.nom }}" placeholder="1-jour" required></label>
+<label class="champ">Durée de validité<input name="validite" value="{{ crate::duree::en_francais(f.f.validite) }}" placeholder="24 heures"></label>
+<label class="champ">Débit maximal<input name="debit" value="{{ crate::web::debit(f.p.debit) }}" placeholder="2 Mbit/s"></label>
+<label class="champ">Prix de vente ({{ cadre.preferences.monnaie }})<input name="prix" inputmode="numeric" value="{{ f.f.prix }}" placeholder="200"></label>
+<label class="champ">Appareils par ticket<input name="partages" value="{{ f.p.partages }}" placeholder="1" required></label>
+<details class="options"><summary>Plus d’options</summary>
+  <div class="pile">
+    <label class="champ">À la fin de la validité
+      <select name="mode">{% for (mode, texte) in f.modes() %}<option value="{{ mode.code() }}"{% if mode == f.f.mode %} selected{% endif %}>{{ texte }}</option>{% endfor %}</select>
+    </label>
+    <label class="champ">Prix imprimé sur le ticket <small>0 : le prix de vente</small><input name="prix_vente" inputmode="numeric" value="{{ f.f.prix_vente }}"></label>
+    <label class="champ">Temps de connexion <small>vide : toute la validité</small><input name="temps" value="{{ crate::duree::en_francais(f.temps) }}" placeholder="5 heures"></label>
+    <label class="champ">Plage d’adresses
+      <select name="pool"><option value="none">Aucune</option>{% for x in f.pools %}<option{% if *x == f.p.pool %} selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+    </label>
+    <label class="champ">File parente
+      <select name="file"><option value="none">Aucune</option>{% for x in f.files %}<option{% if *x == f.p.file_parente %} selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+    </label>
+    <label class="case"><input type="checkbox" name="verrou_mac"{% if f.f.verrou_mac %} checked{% endif %}> Lier le ticket au premier appareil</label>
+    <label class="case"><input type="checkbox" name="verrou_serveur"{% if f.f.verrou_serveur %} checked{% endif %}> Lier le ticket au premier serveur</label>
+  </div>
+</details>

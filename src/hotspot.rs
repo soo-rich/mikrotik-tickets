@@ -14,7 +14,7 @@ const UTILISATEURS: &str = "/ip/hotspot/user";
 const PROFILS: &str = "/ip/hotspot/user/profile";
 const ACTIFS: &str = "/ip/hotspot/active";
 
-const CHAMPS_LISTE: &str = ".id,name,server,profile,mac-address,uptime,bytes-in,bytes-out,comment,limit-uptime,limit-bytes-total,disabled";
+const CHAMPS_LISTE: &str = ".id,name,password,server,profile,mac-address,uptime,bytes-in,bytes-out,comment,limit-uptime,limit-bytes-total,disabled";
 /// Tous les champs d'un profil sauf `on-login`, très lent à lire.
 const CHAMPS_PROFIL: &str = ".id,name,default,address-pool,shared-users,rate-limit,parent-queue";
 
@@ -46,7 +46,7 @@ impl Etat {
 
     pub fn texte(self) -> &'static str {
         match self {
-            Etat::Neuf => "Non utilisé",
+            Etat::Neuf => "Disponible",
             Etat::EnCours => "En cours",
             Etat::Expire => "Expiré",
             Etat::Desactive => "Désactivé",
@@ -87,6 +87,16 @@ impl Utilisateur {
             commentaire: l.champ("comment").into(),
             desactive: l.champ("disabled") == "true",
         }
+    }
+
+    /// Compte créé par le routeur lui-même, qui n'est pas un ticket.
+    pub fn systeme(&self) -> bool {
+        self.nom == "default-trial"
+    }
+
+    /// Mot de passe à montrer au client. Vide si le code suffit.
+    pub fn mot_de_passe_distinct(&self) -> &str {
+        if self.mot_de_passe == self.nom { "" } else { &self.mot_de_passe }
     }
 
     pub fn expiration(&self) -> Option<NaiveDateTime> {
@@ -300,7 +310,7 @@ pub async fn generer(c: &mut Client, d: &Demande) -> Resultat<Lot> {
                 essais_de_suite += 1;
                 if essais_de_suite == 100 {
                     lot.erreur = Some(Erreur::Refus(
-                        "presque tous les codes de cette longueur sont pris, augmente la longueur".into(),
+                        "presque tous les codes de cette longueur sont pris, augmentez la longueur".into(),
                     ));
                     break;
                 }
@@ -521,6 +531,8 @@ pub struct EtatRouteur {
     pub allume_depuis: String,
     pub memoire_libre: u64,
     pub memoire_totale: u64,
+    pub disque_libre: u64,
+    pub disque_total: u64,
     pub comptes: u64,
     pub connectes: u64,
 }
@@ -539,9 +551,16 @@ pub async fn etat(c: &mut Client) -> Resultat<EtatRouteur> {
         allume_depuis: r.champ("uptime").into(),
         memoire_libre: r.champ("free-memory").parse().unwrap_or(0),
         memoire_totale: r.champ("total-memory").parse().unwrap_or(0),
+        disque_libre: r.champ("free-hdd-space").parse().unwrap_or(0),
+        disque_total: r.champ("total-hdd-space").parse().unwrap_or(0),
         comptes,
         connectes: compter(c, ACTIFS).await?,
     })
+}
+
+/// Nombre de clients connectés, pour savoir aussi si le routeur répond.
+pub async fn nombre_connectes(c: &mut Client) -> Resultat<u64> {
+    compter(c, ACTIFS).await
 }
 
 async fn compter(c: &mut Client, chemin: &str) -> Resultat<u64> {

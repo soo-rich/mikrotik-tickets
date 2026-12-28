@@ -1,0 +1,4 @@
+<div class="haut-ticket"><span>{{ t.profil }}</span><span>{{ f.prix }}</span></div>
+<div class="code">{{ t.nom }}</div>
+{% if !t.mot_de_passe_distinct().is_empty() %}<div class="mdp">mdp {{ t.mot_de_passe_distinct() }}</div>{% endif %}
+{% if !pied.is_empty() %}<div class="pied">{{ pied }}</div>{% endif %}

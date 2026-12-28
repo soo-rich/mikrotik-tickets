@@ -1,0 +1,21 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}Les tickets jamais utilisés, regroupés par création.{% endblock %}
+{% block actions %}<a class="bouton plein" href="/r/{{ routeur.id }}/generer">{{ cadre.icone("ajouter")|safe }}Générer</a>{% endblock %}
+{% block contenu %}
+<div class="outils"><a class="lien" href="/r/{{ routeur.id }}/tickets">Retour aux tickets</a><input class="recherche" type="search" data-recherche aria-label="Chercher un lot ou un profil" placeholder="Lot ou profil"></div>
+<div class="defile"><table class="serre" data-liste data-par-page="25">
+  <thead><tr><th scope="col">Lot</th><th scope="col">Créé le</th><th scope="col">Profil</th><th scope="col" class="droite">Disponibles</th><th scope="col"><span class="cache">Actions</span></th></tr></thead>
+  <tbody>
+  {% for l in lots %}
+  <tr data-texte="{{ l.nom }} {{ l.profil }}">
+    <th scope="row"><span class="ip">{{ l.nom }}</span></th>
+    <td>{% if let Some(d) = crate::hotspot::date_du_lot(l.nom) %}{{ d.format("%d/%m/%Y") }}{% endif %}</td><td>{{ l.profil }}</td><td class="droite">{{ l.restants }}</td>
+    <td><div class="fin"><a class="bouton" href="/r/{{ routeur.id }}/imprimer?lot={{ l.nom|urlencode_strict }}">Imprimer</a>
+      <form method="post" action="/r/{{ routeur.id }}/lots/supprimer"><input type="hidden" name="lot" value="{{ l.nom }}"><button class="bouton danger" data-confirme="Confirmer">Supprimer</button></form></div></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="vide" data-vide hidden>Aucun lot de tickets disponible.</p>
+<div class="pages" data-pages hidden><span class="doux"></span><button type="button" class="bouton" data-page="-1">Précédent</button><button type="button" class="bouton" data-page="1">Suivant</button></div>
+{% endblock %}

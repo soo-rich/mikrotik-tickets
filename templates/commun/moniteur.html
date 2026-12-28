@@ -1,0 +1,6 @@
+{% if moniteur != crate::hotspot::Moniteur::Actif %}
+<form method="post" action="/r/{{ routeur.id }}/profils/moniteur" class="message alerte pile">
+  <span>Le contrôle des expirations {% if moniteur == crate::hotspot::Moniteur::Absent %}n'est pas installé{% else %}est désactivé{% endif %} sur ce routeur : les tickets ne seront pas bloqués à leur date d'expiration.</span>
+  <div><button class="bouton">Activer</button></div>
+</form>
+{% endif %}

@@ -148,7 +148,7 @@ impl Forfait {
 
         let total = duree::secondes(&self.validite)
             .filter(|s| *s > 0)
-            .ok_or("Validité invalide : écris par exemple 1d, 7d ou 5h")?;
+            .ok_or("Validité invalide : écrivez par exemple 1d, 7d ou 5h")?;
         let jours = total / 86_400;
         let reste = total % 86_400;
         let reste = format!("{:02}:{:02}:{:02}", reste / 3600, reste / 60 % 60, reste % 60);

@@ -1,0 +1,45 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}Cochez les tickets à imprimer.{% endblock %}
+{% block actions %}
+<div class="boutons">
+  <button class="bouton" form="tickets" formaction="/r/{{ routeur.id }}/imprimer" data-coches="Imprimer" disabled>{{ cadre.icone("imprimer")|safe }}Imprimer</button>
+  <a class="bouton plein" href="/r/{{ routeur.id }}/generer">{{ cadre.icone("ajouter")|safe }}Générer</a>
+  <details class="points"><summary class="carre" aria-label="Autres actions">{{ cadre.icone("points")|safe }}</summary><div>
+    <a href="/r/{{ routeur.id }}/lots">Imprimer par lot</a>
+    <a href="/r/{{ routeur.id }}/tickets/nouveau">Créer un ticket à la main</a>
+    <button form="tickets" name="action" value="activer" data-coches="Activer" disabled>Activer</button>
+    <button form="tickets" name="action" value="desactiver" data-coches="Désactiver" disabled>Désactiver</button>
+    <button form="tickets" name="action" value="zero" data-coches="Remettre à zéro" data-confirme="Confirmer la remise à zéro" disabled>Remettre à zéro</button>
+    <button form="tickets" class="danger" name="action" value="supprimer" data-coches="Supprimer" data-confirme="Confirmer la suppression" disabled>Supprimer</button>
+  </div></details>
+</div>
+{% endblock %}
+{% block contenu %}
+<div class="outils">
+  <div class="boutons" role="group" aria-label="Filtrer par état">
+    <button type="button" class="onglet" data-onglet="" aria-pressed="true">Tous</button>
+    <button type="button" class="onglet" data-onglet="neuf" aria-pressed="false">Disponibles</button>
+    <button type="button" class="onglet" data-onglet="encours" aria-pressed="false">En cours</button>
+    <button type="button" class="onglet" data-onglet="expire" aria-pressed="false">Expirés</button>
+    {% if desactives %}<button type="button" class="onglet" data-onglet="desactive" aria-pressed="false">Désactivés</button>{% endif %}
+  </div>
+  <input class="recherche" type="search" data-recherche aria-label="Chercher un code, un profil ou un lot" placeholder="Chercher un code" value="{{ filtre.q }}">
+</div>
+<form method="post" id="tickets" action="/r/{{ routeur.id }}/tickets">
+  <div class="defile"><table data-liste data-par-page="50">
+    <thead><tr><th scope="col"><input type="checkbox" data-tout aria-label="Tout cocher"></th><th scope="col">Code</th><th scope="col">Profil</th><th scope="col" class="droite">Prix</th><th scope="col" class="droite">Créé le</th><th scope="col" class="apres">État</th></tr></thead>
+    <tbody>
+    {% for l in lignes %}
+    <tr data-genre="{{ l.etat.cle() }}" data-texte="{{ l.u.nom }} {{ l.u.profil }} {{ l.u.commentaire }} {{ l.u.mac }}">
+      <td><input type="checkbox" name="id" value="{{ l.u.id }}" aria-label="Sélectionner {{ l.u.nom }}"></td>
+      <th scope="row"><a class="code" href="/r/{{ routeur.id }}/tickets/{{ l.u.id }}">{{ l.u.nom }}</a></th>
+      <td>{{ l.u.profil }}</td><td class="droite">{{ l.prix }}</td><td class="droite">{% if l.cree.is_empty() %}–{% else %}{{ l.cree }}{% endif %}</td>
+      <td class="apres"><span class="badge {{ l.etat.cle() }}">{{ l.etat.texte() }}</span>{% if l.etat == crate::hotspot::Etat::EnCours %}{% if let Some(e) = l.u.expiration() %} <span class="doux">jusqu’au {{ e.format("%d/%m à %H:%M") }}</span>{% endif %}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</form>
+<p class="vide" data-vide hidden>Aucun ticket ne correspond.</p>
+<div class="pages" data-pages hidden><span class="doux"></span><button type="button" class="bouton" data-page="-1">Précédent</button><button type="button" class="bouton" data-page="1">Suivant</button></div>
+{% endblock %}

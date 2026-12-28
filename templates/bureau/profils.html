@@ -1,0 +1,25 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}La durée, le débit et le prix de chaque type de ticket.{% endblock %}
+{% block actions %}<a class="bouton plein" href="/r/{{ routeur.id }}/profils/nouveau">{{ cadre.icone("ajouter")|safe }}Nouveau profil</a>{% endblock %}
+{% block contenu %}
+{% include "commun/moniteur.html" %}
+<div class="defile menus"><table>
+  <thead><tr><th scope="col">Profil</th><th scope="col">Validité</th><th scope="col">Débit</th><th scope="col">Partage</th><th scope="col" class="droite">En stock</th><th scope="col" class="droite">Prix</th><th scope="col"><span class="cache">Actions</span></th></tr></thead>
+  <tbody>
+  {% for l in lignes %}
+  <tr>
+    <th scope="row" class="nom">{{ l.profil.nom }}</th><td>{{ l.validite() }}</td><td>{{ l.debit() }}</td><td>{{ l.partage() }}</td><td class="droite">{{ l.stock }}</td>
+    <td class="droite fort">{% if let Some(x) = l.prix() %}{{ cadre.argent(x) }}{% else %}–{% endif %}</td>
+    <td><div class="fin"><details class="points"><summary class="carre" aria-label="Options de {{ l.profil.nom }}">{{ cadre.icone("points")|safe }}</summary><div>{% include "commun/menu_profil.html" %}</div></details></div></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}
+{% block voile %}{% if let Some(f) = formulaire %}
+<div class="voile"><form method="post" action="/r/{{ routeur.id }}/profils/{% if f.p.id.is_empty() %}nouveau{% else %}{{ f.p.id }}{% endif %}" data-attente="Enregistrement…">
+  <h2>{% if f.p.id.is_empty() %}Nouveau profil{% else %}Modifier le profil{% endif %}</h2>
+  {% include "commun/champs_profil.html" %}
+  <div class="bas"><a class="bouton" href="/r/{{ routeur.id }}/profils">Annuler</a><button class="bouton plein">Enregistrer</button></div>
+</form></div>
+{% endif %}{% endblock %}

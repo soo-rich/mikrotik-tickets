@@ -1,0 +1,37 @@
+{% extends "mobile/base.html" %}
+{% block titre %}Guichet WiFi{% endblock %}
+{% block retour %}
+<details class="tiroir"><summary class="carre" aria-label="Ouvrir le menu">{{ cadre.icone("menu")|safe }}</summary><div><div>
+  <div class="tiroir-tete"><span>Guichet WiFi</span><button type="button" class="carre" data-fermer aria-label="Fermer le menu">{{ cadre.icone("fermer")|safe }}</button></div>
+  <nav aria-label="Menu de l’application">
+    <a href="/" aria-current="page">{{ cadre.icone("routeur")|safe }}Routeurs</a>
+    <a href="/modeles">{{ cadre.icone("ticket")|safe }}Modèles</a>
+    <a href="/parametres">{{ cadre.icone("parametres")|safe }}Paramètres</a>
+  </nav>
+  <form method="post" action="/deconnexion"><button class="bouton sortie"><span>{{ cadre.utilisateur() }}</span><span class="doux">Déconnexion</span></button></form>
+</div></div></details>
+{% endblock %}
+{% block contenu %}
+<section class="resume"><b>Vendu aujourd’hui</b><span class="grand" data-total-vendu>{{ cadre.argent(vendu) }}</span><span><span data-total-connectes>{% if lignes.is_empty() %}0{% else %}…{% endif %}</span> <span data-pluriel>clients connectés</span>, <span data-total-en-ligne>{% if lignes.is_empty() %}0{% else %}…{% endif %}</span> en ligne sur {{ crate::web::nb(lignes.len(), "routeur") }}</span></section>
+<div class="entre"><h2>Routeurs</h2><a class="bouton plein" href="/routeurs/nouveau">{{ cadre.icone("ajouter")|safe }}Ajouter</a></div>
+{% if lignes.is_empty() %}<p class="doux">Aucun routeur pour l’instant. Ajoutez le premier avec son adresse et son compte API.</p>{% endif %}
+<div class="cartes menus">
+  {% for l in lignes %}
+  <div class="carte" data-etat="/r/{{ l.routeur.id }}/etat.json" data-vendu="{{ l.jour.montant }}">
+    <a href="/r/{{ l.routeur.id }}"><span class="nom">{{ l.routeur.nom }}</span><span class="infos"><span class="voyant">Vérification…</span><span class="doux" data-connectes></span></span></a>
+    <span class="fort" data-vendu-ligne>{{ cadre.argent(l.jour.montant) }}</span>
+    <details class="points"><summary class="carre" aria-label="Options de {{ l.routeur.nom }}">{{ cadre.icone("points")|safe }}</summary><div>
+      <a href="/r/{{ l.routeur.id }}/modifier">Modifier</a>
+      <form method="post" action="/r/{{ l.routeur.id }}/supprimer"><button class="danger" data-confirme="Confirmer : ses ventes enregistrées ici seront effacées">Supprimer</button></form>
+    </div></details>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block voile %}{% if let Some(f) = formulaire %}
+<form class="plein-ecran" method="post" action="{% if f.id == 0 %}/routeurs/nouveau{% else %}/r/{{ f.id }}/modifier{% endif %}">
+  <div class="barre-haut"><a class="carre" href="/" aria-label="Fermer">{{ cadre.icone("fermer")|safe }}</a><h2>{% if f.id == 0 %}Ajouter un routeur{% else %}Modifier le routeur{% endif %}</h2></div>
+  <div class="corps">{% include "commun/champs_routeur.html" %}</div>
+  <div class="bas"><button class="bouton plein haut">Enregistrer</button></div>
+</form>
+{% endif %}{% endblock %}

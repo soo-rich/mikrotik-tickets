@@ -108,8 +108,8 @@ async fn script_du_profil_conserve() {
 async fn etat_ventes_et_journal() {
     let mut c = client().await;
     let etat = hotspot::etat(&mut c).await.unwrap();
-    assert_eq!((etat.comptes, etat.connectes), (1, 1));
+    assert_eq!((etat.comptes, etat.connectes), (2, 1));
     assert_eq!(hotspot::ventes(&mut c, &[]).await.unwrap().len(), 2);
     assert_eq!(hotspot::ventes(&mut c, &["jan1999".into()]).await.unwrap().len(), 0);
-    assert_eq!(hotspot::journal(&mut c).await.unwrap().len(), 1);
+    assert_eq!(hotspot::journal(&mut c).await.unwrap().len(), 2);
 }

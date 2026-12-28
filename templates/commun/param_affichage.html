@@ -1,0 +1,2 @@
+<h2>Affichage</h2>
+<label class="champ">Monnaie<select name="monnaie">{% for (cle, texte) in crate::preferences::Preferences::MONNAIES %}<option value="{{ cle }}"{% if cle == p.monnaie %} selected{% endif %}>{{ texte }}</option>{% endfor %}</select></label>

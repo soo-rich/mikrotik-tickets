@@ -1,0 +1,6 @@
+<label class="champ">Style du code<select name="style">{% for s in styles %}<option value="{{ s.cle() }}">{{ s.exemple() }}</option>{% endfor %}</select></label>
+<label class="champ">Temps de connexion <small>vide : celui du profil</small><input name="temps" placeholder="5 heures"></label>
+<div class="champ"><label for="donnees">Limite de données <small>vide : illimité</small></label>
+  <span class="groupe"><input id="donnees" name="donnees" inputmode="decimal"><select name="unite" aria-label="Unité"><option value="mo">Mo</option><option value="go">Go</option></select></span>
+</div>
+<label class="champ">Serveur<select name="serveur">{% for s in serveurs %}<option value="{{ s }}">{% if s == "all" %}Tous{% else %}{{ s }}{% endif %}</option>{% endfor %}</select></label>

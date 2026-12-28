@@ -1,0 +1,8 @@
+{% extends "mobile/base.html" %}
+{% block contenu %}
+<a class="entree-menu" href="{{ cadre.session() }}/profils">{{ cadre.icone("horloge")|safe }}<span>Profils<small>Durée, débit et prix des tickets</small></span></a>
+<a class="entree-menu" href="{{ cadre.session() }}/connectes">{{ cadre.icone("clients")|safe }}<span>Connectés<small>{% if let Some(n) = connectes %}{{ crate::web::nb(*n, "client") }} en ligne{% else %}Routeur hors ligne{% endif %}</small></span></a>
+<a class="entree-menu" href="{{ cadre.session() }}/ventes">{{ cadre.icone("ventes")|safe }}<span>Ventes<small>{{ cadre.argent(jour.montant) }} aujourd’hui</small></span></a>
+<a class="entree-menu" href="{{ cadre.session() }}/journal">{{ cadre.icone("journal")|safe }}<span>Journal<small>Connexions, tickets et alertes</small></span></a>
+<a class="bouton haut" href="/">{{ cadre.icone("routeur")|safe }}Changer de routeur</a>
+{% endblock %}

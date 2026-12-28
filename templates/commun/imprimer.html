@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tickets {{ cadre.nom_routeur() }}</title>
+  <link rel="stylesheet" href="/static/tickets.css">
+  <link rel="icon" href="/static/icone.svg">
+  <script src="/static/app.js" defer></script>
+</head>
+<body class="{{ m.papier.cle() }} {{ m.couleur.cle() }}{% if m.qr && !sans_adresse %} avec-qr{% endif %}">
+<div class="barre">
+  <a href="{{ cadre.session() }}/tickets">← Tickets</a>
+  <span>{{ crate::web::nb(tickets.len(), "ticket") }}, {{ m.papier.texte() }}</span>
+  <a href="/modeles">Changer de modèle</a>
+  {% if sans_adresse %}<span>Pour le QR code, renseignez l'adresse de la page de connexion du routeur.</span>{% endif %}
+  <button type="button" data-imprimer>Imprimer</button>
+</div>
+{% for groupe in tickets.chunks(m.papier.par_page()) %}
+<div class="page">
+  {% for t in groupe %}
+  <article class="ticket">
+    <div class="texte">
+      <p class="titre">{{ titre }}</p>
+      <p class="code{% if t.code.len() > 9 %} long{% endif %}">{{ t.code }}</p>
+      {% if !t.mot_de_passe.is_empty() %}<p class="mdp">mdp {{ t.mot_de_passe }}</p>{% endif %}
+      {% if m.duree || m.prix %}<p class="milieu"><span>{{ t.duree }}</span><span>{{ t.prix }}</span></p>{% endif %}
+      {% if !pied.is_empty() || !telephone.is_empty() %}<p class="pied">{{ pied }}{% if !pied.is_empty() && !telephone.is_empty() %} · {% endif %}{{ telephone }}</p>{% endif %}
+    </div>
+    {% if !t.qr.is_empty() %}<div class="qr">{{ t.qr|safe }}</div>{% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% endfor %}
+</body>
+</html>

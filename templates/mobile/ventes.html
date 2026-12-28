@@ -1,0 +1,21 @@
+{% extends "mobile/base.html" %}
+{% block retour %}<a class="carre" href="{{ cadre.session() }}/plus" aria-label="Retour">{{ cadre.icone("retour")|safe }}</a>{% endblock %}
+{% block contenu %}
+{% if a_synchroniser %}<p class="doux" data-synchro="/r/{{ routeur.id }}/ventes/synchroniser?auto=true" hidden></p>{% endif %}
+<form method="get" class="filtres" aria-label="Période">
+  {% for o in onglets %}<a class="onglet" href="?periode={{ o.cle }}"{% if o.actif %} aria-current="true"{% endif %}>{{ o.nom }}</a>{% endfor %}
+  {% if !anciens.is_empty() %}<select name="periode" data-envoi aria-label="Un autre mois"><option value="">Autre mois</option>{% for o in anciens %}<option value="{{ o.cle }}"{% if o.actif %} selected{% endif %}>{{ o.nom }}</option>{% endfor %}</select>{% endif %}
+</form>
+<section class="bloc">
+  <div class="entre"><div><h2>{{ titre }}</h2><span class="grand">{{ cadre.argent(total.montant) }}</span></div><span class="doux">{{ crate::web::nb(total.nombre, "ticket") }}</span></div>
+  {% let hauteur = 120 %}
+  <div class="graphique" role="group" aria-label="Ventes par période">{% include "commun/barres.html" %}</div>
+</section>
+<section class="liste">
+  <h2>Par profil</h2>
+  {% if profils.is_empty() %}<p class="vide">Aucune vente sur cette période.</p>{% endif %}
+  {% for l in profils %}<div class="rang colonne"><div class="entre"><span><span class="fort">{{ l.total.nom }}</span> <span class="doux">{{ crate::web::nb(l.total.nombre, "vendu") }}</span></span><span class="fort">{{ cadre.argent(l.total.montant) }}</span></div><div class="part"><svg class="jauge" aria-hidden="true"><rect width="{{ l.part }}%" height="8" rx="4"/></svg><span>{{ l.part }} %</span></div></div>{% endfor %}
+</section>
+<a class="bouton" href="/r/{{ routeur.id }}/ventes/export.csv?periode={{ cle }}">{{ cadre.icone("envoyer")|safe }}Exporter</a>
+<form method="post" action="/r/{{ routeur.id }}/ventes/synchroniser" data-attente="Lecture…" class="entre"><span class="doux">Dernière lecture : {{ derniere }}</span><button class="bouton">Actualiser</button></form>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}Ce qui s’est passé sur le routeur {{ cadre.nom_routeur() }}.{% endblock %}
+{% block actions %}<a class="bouton" href="{{ cadre.session() }}/journal/export.csv">{{ cadre.icone("envoyer")|safe }}Exporter</a>{% endblock %}
+{% block contenu %}
+<div class="boutons" role="group" aria-label="Filtrer le journal">
+  <button type="button" class="onglet" data-onglet="" aria-pressed="true">Tout</button>
+  <button type="button" class="onglet" data-onglet="connexion" aria-pressed="false">Connexions</button>
+  <button type="button" class="onglet" data-onglet="ticket" aria-pressed="false">Tickets</button>
+  <button type="button" class="onglet" data-onglet="alerte" aria-pressed="false">Alertes</button>
+</div>
+<div class="defile"><table data-liste data-par-page="50">
+  <thead><tr><th scope="col">Date</th><th scope="col">Heure</th><th scope="col">Type</th><th scope="col">Événement</th></tr></thead>
+  <tbody>{% for e in evenements %}<tr data-genre="{{ e.genre.cle() }}" data-texte="{{ e.texte }}"><td>{{ e.moment.format("%d/%m") }}</td><td><span class="ip">{{ e.moment.format("%H:%M") }}</span></td><td><span class="badge genre-{{ e.genre.cle() }}">{{ e.genre.texte() }}</span></td><td class="large">{{ e.texte }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="vide" data-vide hidden>Rien à afficher.</p>
+<div class="pages" data-pages hidden><span class="doux"></span><button type="button" class="bouton" data-page="-1">Précédent</button><button type="button" class="bouton" data-page="1">Suivant</button></div>
+{% endblock %}

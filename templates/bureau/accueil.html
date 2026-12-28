@@ -1,0 +1,43 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}{{ sous_titre }}{% endblock %}
+{% block actions %}<a class="bouton plein" href="/r/{{ routeur.id }}/generer">{{ cadre.icone("ajouter")|safe }}Générer des tickets</a>{% endblock %}
+{% block contenu %}
+{% if a_synchroniser %}<p class="doux" data-synchro="/r/{{ routeur.id }}/ventes/synchroniser?auto=true" hidden></p>{% endif %}
+{% match direct %}
+{% when Err(e) %}<p class="message erreur">{{ e }}</p>
+{% when Ok(d) %}{% if !d.bas.is_empty() %}<p class="message alerte">Stock bas : {% for (nom, n) in d.bas %}{% if !loop.first %}, {% endif %}{{ nom }} ({{ n }}){% endfor %}.</p>{% endif %}
+{% endmatch %}
+<div class="bilan">
+  <section class="vendu">
+    <div>
+      <h2>Vendu aujourd’hui</h2>
+      <span class="grand">{{ cadre.argent(jour.montant) }}</span>
+      <span class="doux">{{ crate::web::nb(jour.nombre, "ticket") }}</span>
+      <ul>{% for t in profils_du_jour %}<li><span>{{ t.nombre }} × {{ t.nom }}</span><span>{{ cadre.argent(t.montant) }}</span></li>{% endfor %}</ul>
+    </div>
+    {% let hauteur = 150 %}
+    <div class="graphique" role="group" aria-label="Ventes des 7 derniers jours">{% include "commun/barres.html" %}</div>
+  </section>
+  <section class="sante">
+    <h2>Routeur</h2>
+    {% if let Ok(d) = direct %}
+    {% for (nom, part) in d.jauges() %}
+    <div><div class="ligne"><span>{{ nom }}</span><span class="fort">{{ part }} %</span></div><svg class="jauge" aria-hidden="true"><rect width="{{ part }}%" height="8" rx="4"/></svg></div>
+    {% endfor %}
+    <div class="ligne trait"><span>Tickets en stock</span><span class="fort">{{ d.stock }}</span></div>
+    {% endif %}
+    <div class="ligne"><span>Vendu ce mois</span><span class="fort">{{ cadre.argent(mois.montant) }}</span></div>
+  </section>
+</div>
+{% if let Ok(d) = direct %}
+<section class="section">
+  <div class="outils"><h2>{% if d.clients.is_empty() %}Aucun client connecté{% else %}{{ crate::web::nb(d.clients.len(), "client connecté") }}{% endif %}</h2>{% if !d.clients.is_empty() %}<a class="lien" href="/r/{{ routeur.id }}/connectes">Tout voir</a>{% endif %}</div>
+  {% if !d.clients.is_empty() %}
+  <div class="defile"><table>
+    <thead><tr><th scope="col">Code</th><th scope="col">Profil</th><th scope="col">Adresse IP</th><th scope="col" class="droite">Temps restant</th></tr></thead>
+    <tbody>{% for c in d.clients.iter().take(5) %}<tr><th scope="row" class="code">{{ c.code }}</th><td>{{ c.profil }}</td><td><span class="ip">{{ c.ip }}</span></td><td class="droite">{{ c.reste }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -120,7 +120,6 @@ fn lire_routeurs(php: &str) -> Result<Vec<Routeur>> {
                 .with_context(|| format!("routeur {nom}"))?,
             hotspot: valeur("%"),
             dns: valeur("^"),
-            monnaie: valeur("&"),
             telephone: valeur("*"),
         });
     }

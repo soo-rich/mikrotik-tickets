@@ -1,0 +1,19 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}Valables pour tous les routeurs.{% endblock %}
+{% block contenu %}
+<form method="post" id="parametres" class="sections">
+  <section>{% include "commun/param_compte.html" %}</section>
+  <section>{% include "commun/param_affichage.html" %}</section>
+  <section>{% include "commun/param_stock.html" %}</section>
+</form>
+<button class="bouton plein haut enregistrer" form="parametres">Enregistrer</button>
+<div class="sections">
+  <section>{% include "commun/param_sauvegarde.html" %}</section>
+  <form method="post" action="/parametres/telephone">
+    <h2>Utiliser depuis un téléphone</h2>
+    <label class="case"><input type="checkbox" name="actif" data-envoi{% if telephone %} checked{% endif %}>Autoriser les autres appareils du réseau</label>
+    {% if telephone %}{% if let Some(a) = adresse %}<p>Sur le téléphone, connecté au même réseau, ouvrez <b>{{ a }}</b>.</p>{% endif %}{% endif %}
+    <p class="doux">La connexion n’est pas chiffrée : évitez le Wi-Fi des clients.</p>
+  </form>
+</div>
+{% endblock %}

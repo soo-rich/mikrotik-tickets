@@ -1,0 +1,10 @@
+{% extends "mobile/base.html" %}
+{% block contenu %}
+<form method="post" id="parametres" class="pile">
+  <section class="pile">{% include "commun/param_compte.html" %}</section>
+  <section class="pile">{% include "commun/param_affichage.html" %}</section>
+  <section class="pile">{% include "commun/param_stock.html" %}</section>
+</form>
+<section class="pile">{% include "commun/param_sauvegarde.html" %}</section>
+<div class="colle"><button class="bouton plein haut" form="parametres">Enregistrer</button></div>
+{% endblock %}

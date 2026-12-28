@@ -1,0 +1,3 @@
+{% extends "mobile/base.html" %}
+{% block retour %}<a class="carre" href="{{ cadre.session() }}/tickets" aria-label="Retour aux tickets">{{ cadre.icone("retour")|safe }}</a>{% endblock %}
+{% block contenu %}{% include "commun/fiche_ticket.html" %}{% endblock %}

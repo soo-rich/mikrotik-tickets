@@ -1,0 +1,8 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}L’apparence des tickets imprimés.{% endblock %}
+{% block contenu %}
+<div class="cotes">
+  <form method="post" id="modele" class="gauche">{% include "commun/champs_modele.html" %}<button class="bouton plein haut">Enregistrer le modèle</button></form>
+  <section class="planche modele"><h2>Aperçu</h2>{% include "commun/apercu.html" %}<div class="feuille" aria-hidden="true"></div><span class="doux" data-feuille></span></section>
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "bureau/base.html" %}
+{% block sous_titre %}Les codes sont créés directement sur le routeur {{ routeur.nom }}.{% endblock %}
+{% block contenu %}
+<div class="cotes">
+  <form method="post" action="/r/{{ routeur.id }}/generer" id="generer" class="gauche" data-attente="Création en cours…">
+    {% include "commun/choix_generer.html" %}
+    <label class="champ">Commentaire (facultatif)<input name="commentaire" maxlength="40" placeholder="Lot du matin"></label>
+    <details class="options"><summary>Plus d’options</summary><div class="pile">{% include "commun/options_generer.html" %}</div></details>
+    <div class="valeur"><span>Valeur du lot</span><span class="grand" data-valeur></span></div>
+    <button class="bouton plein haut" data-creer>Générer</button>
+  </form>
+  <section class="planche">
+    {% if let Some(f) = fait %}
+    <div class="outils" role="status"><h2>{{ crate::web::nb(f.tickets.len(), "ticket créé") }}</h2>
+      <div class="boutons"><a class="bouton" href="/r/{{ routeur.id }}/tickets?q={{ f.nom|urlencode_strict }}">Voir la liste</a><a class="bouton plein" href="/r/{{ routeur.id }}/imprimer?lot={{ f.nom|urlencode_strict }}">{{ cadre.icone("imprimer")|safe }}Imprimer</a></div>
+    </div>
+    <div class="grille">{% for t in f.tickets.iter().take(6) %}<div class="ticket">{% include "commun/ticket_genere.html" %}</div>{% endfor %}</div>
+    {% if f.tickets.len() > 6 %}<p class="doux">et {{ crate::web::nb(f.tickets.len() - 6, "autre") }} sur la planche</p>{% endif %}
+    {% else %}
+    <h2>Aperçu avant impression</h2>
+    <div class="grille">{% for _ in 0..6 %}{% include "commun/ticket_exemple.html" %}{% endfor %}</div>
+    <p class="doux" data-reste hidden></p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

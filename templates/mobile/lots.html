@@ -1,0 +1,19 @@
+{% extends "mobile/base.html" %}
+{% block retour %}<a class="carre" href="{{ cadre.session() }}/tickets" aria-label="Retour aux tickets">{{ cadre.icone("retour")|safe }}</a>{% endblock %}
+{% block contenu %}
+<input type="search" data-recherche aria-label="Chercher un lot ou un profil" placeholder="Lot ou profil">
+<div class="cartes" data-liste data-par-page="25">
+  {% for l in lots %}
+  <div class="carte" data-texte="{{ l.nom }} {{ l.profil }}">
+    <a href="/r/{{ routeur.id }}/imprimer?lot={{ l.nom|urlencode_strict }}"><span class="nom">{{ l.profil }}</span><span class="petit">{{ crate::web::nb(l.restants, "ticket disponible") }}</span><span class="doux petit">{{ l.nom }}</span></a>
+    <details class="points"><summary class="carre" aria-label="Options du lot">{{ cadre.icone("points")|safe }}</summary><div>
+      <a href="/r/{{ routeur.id }}/imprimer?lot={{ l.nom|urlencode_strict }}">Imprimer</a>
+      <a href="/r/{{ routeur.id }}/tickets?q={{ l.nom|urlencode_strict }}">Voir les tickets</a>
+      <form method="post" action="/r/{{ routeur.id }}/lots/supprimer"><input type="hidden" name="lot" value="{{ l.nom }}"><button class="danger" data-confirme="Confirmer la suppression">Supprimer</button></form>
+    </div></details>
+  </div>
+  {% endfor %}
+</div>
+<p class="vide" data-vide hidden>Aucun lot de tickets disponible.</p>
+<div class="pages" data-pages hidden><button type="button" class="bouton" data-page="-1">Précédent</button><span class="doux"></span><button type="button" class="bouton" data-page="1">Suivant</button></div>
+{% endblock %}

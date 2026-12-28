@@ -1,0 +1,3 @@
+<h2>Stock de tickets</h2>
+<label class="case"><input type="checkbox" name="alerte_stock"{% if p.alerte_stock %} checked{% endif %}>M’avertir quand le stock est bas</label>
+<label class="champ">Seuil, en tickets par profil<input name="seuil" inputmode="numeric" value="{{ p.seuil }}" placeholder="20" required></label>

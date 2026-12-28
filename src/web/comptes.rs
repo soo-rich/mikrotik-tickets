@@ -1,48 +1,66 @@
-//! Comptes du hotspot et clients connectés.
+//! Liste des tickets, et fiche d'un ticket.
 
 use super::*;
 use crate::{
     duree,
-    hotspot::{self, Action, Actif, Etat, Utilisateur},
+    hotspot::{self, Action, Etat, Utilisateur},
 };
 use axum::{Form, extract::Query};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
 pub struct Filtre {
+    /// Texte déjà écrit dans la recherche, par exemple le nom d'un lot.
     #[serde(default)]
-    profil: String,
-    #[serde(default)]
-    etat: String,
+    q: String,
 }
 
-#[derive(Template)]
-#[template(path = "comptes.html")]
-struct PageComptes {
-    cadre: Cadre,
-    routeur: Routeur,
-    comptes: Vec<Utilisateur>,
-    profils: Vec<String>,
-    filtre: Filtre,
-    etats: [Etat; 4],
+struct Ligne {
+    u: Utilisateur,
+    etat: Etat,
+    prix: String,
+    /// "28/12" si le ticket n'a jamais servi : ensuite, le routeur remplace le nom du lot.
+    cree: String,
 }
+
+page!(PageTickets, "bureau/tickets.html", "mobile/tickets.html" {
+    routeur: Routeur,
+    lignes: Vec<Ligne>,
+    filtre: Filtre,
+    desactives: bool,
+    pied: String,
+});
 
 pub async fn liste(ctx: Contexte, Query(filtre): Query<Filtre>) -> Page {
     let routeur = ctx.routeur()?.clone();
     let mut c = hotspot::connecter(&routeur).await?;
-    let profils = hotspot::profils(&mut c).await?.into_iter().map(|p| p.nom).collect();
-    let choisi = (!filtre.profil.is_empty()).then_some(filtre.profil.as_str());
-    let mut comptes = hotspot::utilisateurs(&mut c, choisi).await?;
-    comptes.retain(|u| {
-        u.nom != "default-trial" && (filtre.etat.is_empty() || u.etat().cle() == filtre.etat)
-    });
-    afficher(PageComptes {
-        cadre: ctx.cadre("Comptes", "comptes")?,
+    let comptes = hotspot::utilisateurs(&mut c, None).await?;
+    let prix: HashMap<String, String> = forfaits::lignes(&ctx.app, routeur.id, &mut c, &[])
+        .await?
+        .into_iter()
+        .filter_map(|l| Some((l.prix()?, l.profil.nom)))
+        .map(|(prix, nom)| (nom, texte::argent(prix, &ctx.preferences.monnaie)))
+        .collect();
+    let mut lignes: Vec<Ligne> = comptes
+        .into_iter()
+        .filter(|u| !u.systeme())
+        .map(|u| Ligne {
+            etat: u.etat(),
+            prix: prix.get(&u.profil).cloned().unwrap_or_default(),
+            cree: hotspot::date_du_lot(&u.commentaire)
+                .map_or(String::new(), |d| d.format("%d/%m").to_string()),
+            u,
+        })
+        .collect();
+    // Les derniers créés d'abord : le routeur ajoute à la fin.
+    lignes.reverse();
+    afficher(PageTickets {
+        cadre: ctx.cadre("Tickets", "tickets"),
+        desactives: lignes.iter().any(|l| l.etat == Etat::Desactive),
+        pied: ctx.app.base.modele()?.pied_pour(&routeur),
         routeur,
-        comptes,
-        profils,
+        lignes,
         filtre,
-        etats: [Etat::Neuf, Etat::EnCours, Etat::Expire, Etat::Desactive],
     })
 }
 
@@ -50,27 +68,20 @@ pub async fn liste(ctx: Contexte, Query(filtre): Query<Filtre>) -> Page {
 pub async fn agir(ctx: Contexte, corps: String) -> Page {
     let mut ids = Vec::new();
     let mut action = None;
-    let mut filtre = (String::new(), String::new());
     for (nom, valeur) in form_urlencoded::parse(corps.as_bytes()) {
         match nom.as_ref() {
             "id" => ids.push(valeur.into_owned()),
             "action" => action = Action::depuis_cle(&valeur),
-            "profil" => filtre.0 = valeur.into_owned(),
-            "etat" => filtre.1 = valeur.into_owned(),
             _ => {}
         }
     }
     let routeur = ctx.routeur()?.clone();
-    let suite = form_urlencoded::Serializer::new(String::new())
-        .append_pair("profil", &filtre.0)
-        .append_pair("etat", &filtre.1)
-        .finish();
-    let adresse = format!("/r/{}/comptes?{suite}", routeur.id);
+    let adresse = format!("/r/{}/tickets", routeur.id);
     let Some(action) = action else {
         return Err(ErreurWeb::saisie("Action inconnue."));
     };
     if ids.is_empty() {
-        return Ok(ctx.aller_erreur(&adresse, "Coche d'abord un ou plusieurs comptes."));
+        return Ok(ctx.aller_erreur(&adresse, "Cochez d'abord un ou plusieurs tickets."));
     }
     let nombre = ids.len();
     jusqu_au_bout(async move {
@@ -79,23 +90,23 @@ pub async fn agir(ctx: Contexte, corps: String) -> Page {
     })
     .await??;
     let fait = match action {
-        Action::Activer => "activé(s)",
-        Action::Desactiver => "désactivé(s)",
-        Action::RemettreAZero => "remis à zéro",
-        Action::Supprimer => "supprimé(s)",
+        Action::Activer => "ticket activé",
+        Action::Desactiver => "ticket désactivé",
+        Action::RemettreAZero => "ticket remis",
+        Action::Supprimer => "ticket supprimé",
     };
-    Ok(ctx.aller(&adresse, format!("{nombre} compte(s) {fait}.")))
+    let suite = if action == Action::RemettreAZero { " à zéro" } else { "" };
+    let fait = format!("{}{suite}", nb(nombre, fait));
+    ctx.noter(fait.clone());
+    Ok(ctx.aller(&adresse, format!("{fait}.")))
 }
 
-#[derive(Template)]
-#[template(path = "compte.html")]
-struct PageCompte {
-    cadre: Cadre,
+page!(PageTicket, "bureau/ticket.html", "mobile/ticket.html" {
     routeur: Routeur,
     u: Utilisateur,
     profils: Vec<String>,
     serveurs: Vec<String>,
-}
+});
 
 pub async fn nouveau(ctx: Contexte) -> Page {
     page_compte(ctx, None).await
@@ -115,8 +126,8 @@ async fn page_compte(ctx: Contexte, id: Option<String>) -> Page {
     let profils = hotspot::profils(&mut c).await?.into_iter().map(|p| p.nom).collect();
     let mut serveurs = hotspot::noms(&mut c, "/ip/hotspot").await?;
     serveurs.insert(0, "all".into());
-    let titre = if id.is_some() { "Modifier le compte" } else { "Nouveau compte" };
-    afficher(PageCompte { cadre: ctx.cadre(titre, "comptes")?, routeur, u, profils, serveurs })
+    let titre = if id.is_some() { "Modifier le ticket" } else { "Nouveau ticket" };
+    afficher(PageTicket { cadre: ctx.cadre(titre, "tickets"), routeur, u, profils, serveurs })
 }
 
 #[derive(Deserialize)]
@@ -137,7 +148,7 @@ impl Saisie {
     fn verifier(self) -> Result<Utilisateur, ErreurWeb> {
         let nom = self.nom.trim().to_string();
         if nom.is_empty() {
-            return Err(ErreurWeb::saisie("Donne un nom au compte."));
+            return Err(ErreurWeb::saisie("Donnez un code au ticket."));
         }
         Ok(Utilisateur {
             nom,
@@ -145,8 +156,8 @@ impl Saisie {
             profil: self.profil,
             serveur: self.serveur,
             mac: self.mac.trim().to_uppercase(),
-            temps_limite: lire_duree(&self.temps, "Temps de connexion")?,
-            octets_limite: lire_octets(&self.donnees, &self.unite)?,
+            temps_limite: texte::lire_duree(&self.temps, "Temps de connexion")?,
+            octets_limite: texte::lire_octets(&self.donnees, &self.unite)?,
             commentaire: self.commentaire.trim().to_string(),
             ..Default::default()
         })
@@ -164,7 +175,8 @@ pub async fn ajouter(ctx: Contexte, Form(s): Form<Saisie>) -> Page {
     }
     let mut c = hotspot::connecter(&routeur).await?;
     hotspot::ajouter_utilisateur(&mut c, &u).await?;
-    Ok(ctx.aller(&format!("/r/{}/comptes", routeur.id), format!("Compte « {} » créé.", u.nom)))
+    ctx.noter(format!("Ticket {} créé", u.nom));
+    Ok(ctx.aller(&format!("/r/{}/tickets", routeur.id), format!("Ticket « {} » créé.", u.nom)))
 }
 
 pub async fn modifier(
@@ -186,32 +198,5 @@ pub async fn modifier(
         apres.temps_limite = avant.temps_limite.clone();
     }
     hotspot::modifier_utilisateur(&mut c, &avant, &apres).await?;
-    Ok(ctx.aller(&format!("/r/{}/comptes/{id}", routeur.id), "Compte enregistré."))
-}
-
-#[derive(Template)]
-#[template(path = "connectes.html")]
-struct PageConnectes {
-    cadre: Cadre,
-    routeur: Routeur,
-    actifs: Vec<Actif>,
-}
-
-pub async fn connectes(ctx: Contexte) -> Page {
-    let routeur = ctx.routeur()?.clone();
-    let mut c = hotspot::connecter(&routeur).await?;
-    let actifs = hotspot::actifs(&mut c).await?;
-    afficher(PageConnectes { cadre: ctx.cadre("Clients connectés", "connectes")?, routeur, actifs })
-}
-
-#[derive(Deserialize)]
-pub struct Identifiant {
-    id: String,
-}
-
-pub async fn deconnecter(ctx: Contexte, Form(s): Form<Identifiant>) -> Page {
-    let routeur = ctx.routeur()?;
-    let mut c = hotspot::connecter(routeur).await?;
-    hotspot::deconnecter(&mut c, &s.id).await?;
-    Ok(ctx.aller(&format!("/r/{}/connectes", routeur.id), "Client déconnecté."))
+    Ok(ctx.aller(&format!("/r/{}/tickets/{id}", routeur.id), "Ticket enregistré."))
 }

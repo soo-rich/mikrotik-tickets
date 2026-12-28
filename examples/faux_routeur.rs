@@ -34,6 +34,7 @@ pub fn menus() -> Menus {
         l
     };
     let aujourdhui = chrono::Local::now().format("%b/%d/%Y").to_string().to_lowercase();
+    let demain = (chrono::Local::now() + chrono::Duration::days(1)).format("%Y-%m-%d %H:%M:%S").to_string();
     let mois = chrono::Local::now().format("%b%Y").to_string().to_lowercase();
     let vente = |id: &str, heure: &str, code: &str, prix: &str, nom: &str| {
         let texte = format!("{aujourdhui}-|-{heure}-|-{code}-|-{prix}-|-10.5.0.9-|-AA:BB:CC:00:11:22-|-1d-|-{nom}-|-vc-100-12.01.26-");
@@ -44,6 +45,7 @@ pub fn menus() -> Menus {
     m.insert("/system/resource".into(), vec![ligne(&[
         ("board-name", "Faux RB951"), ("version", "7.24 (démo)"), ("cpu-load", "7"),
         ("uptime", "3d4h"), ("free-memory", "67108864"), ("total-memory", "134217728"),
+        ("free-hdd-space", "92274688"), ("total-hdd-space", "134217728"),
     ])]);
     m.insert("/ip/hotspot".into(), vec![ligne(&[(".id", "*1"), ("name", "hotspot1")])]);
     m.insert("/ip/pool".into(), vec![ligne(&[(".id", "*1"), ("name", "hs-pool")])]);
@@ -59,6 +61,8 @@ pub fn menus() -> Menus {
         ligne(&[(".id", "*0"), ("name", "default-trial"), ("uptime", "0s")]),
         ligne(&[(".id", "*1"), ("name", "ancien"), ("password", "ancien"), ("profile", "1h"),
             ("uptime", "1h"), ("limit-uptime", "1s"), ("comment", "jan/02/2026 10:00:00 N")]),
+        ligne(&[(".id", "*2"), ("name", "abc42"), ("password", "abc42"), ("profile", "24h"),
+            ("uptime", "12m30s"), ("comment", &demain)]),
     ]);
     m.insert("/ip/hotspot/active".into(), vec![ligne(&[
         (".id", "*A1"), ("user", "abc42"), ("address", "10.5.0.9"),
@@ -68,6 +72,7 @@ pub fn menus() -> Menus {
     m.insert("/log".into(), vec![
         ligne(&[("time", "10:00:00"), ("topics", "system,info"), ("message", "hors sujet")]),
         ligne(&[("time", "10:01:00"), ("topics", "hotspot,info,debug"), ("message", "abc42 (10.5.0.9): logged in")]),
+        ligne(&[("time", "10:02:00"), ("topics", "hotspot,info,debug"), ("message", "zz81kp (10.5.0.10): login failed: invalid username or password")]),
     ]);
     m.insert("/system/script".into(), vec![
         vente("*1", "08:12:00", "abc42", "100", "1h"),

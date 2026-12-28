@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+{% include "commun/tete.html" %}
+  <link rel="stylesheet" href="/static/bureau.css">
+  <title>{{ cadre.titre }} · Guichet WiFi</title>
+</head>
+<body class="bureau" data-monnaie="{{ cadre.preferences.monnaie }}" data-deconnexion="{{ cadre.preferences.deconnexion }}">
+<aside class="menu-app">
+  <div class="marque">Guichet WiFi</div>
+  <nav aria-label="Menu de l’application">
+    <a href="/"{% if cadre.actif == "routeurs" || cadre.routeur.is_some() %} aria-current="page"{% endif %}>{{ cadre.icone("routeur")|safe }}Routeurs</a>
+    <a href="/modeles"{% if cadre.actif == "modeles" %} aria-current="page"{% endif %}>{{ cadre.icone("ticket")|safe }}Modèles</a>
+    <a href="/parametres"{% if cadre.actif == "parametres" %} aria-current="page"{% endif %}>{{ cadre.icone("parametres")|safe }}Paramètres</a>
+  </nav>
+  <form method="post" action="/deconnexion"><button class="bouton sortie"><span>{{ cadre.utilisateur() }}</span><span class="doux">Déconnexion</span></button></form>
+</aside>
+{% if let Some(r) = cadre.routeur %}
+<aside class="menu-session">
+  <div><span class="grand">{{ r.nom }}</span><span class="hote">{{ r.hote }}</span></div>
+  <nav aria-label="Menu de la session">
+    {% for (cle, nom, icone, suite) in [("accueil", "Accueil", "accueil", ""), ("generer", "Générer", "ajouter", "/generer"), ("tickets", "Tickets", "ticket", "/tickets"), ("profils", "Profils", "horloge", "/profils"), ("connectes", "Connectés", "clients", "/connectes"), ("ventes", "Ventes", "ventes", "/ventes"), ("journal", "Journal", "journal", "/journal")] %}
+    <a href="/r/{{ r.id }}{{ suite }}"{% if cadre.actif == *cle %} aria-current="page"{% endif %}>{{ cadre.icone(icone)|safe }}{{ nom }}</a>
+    {% endfor %}
+  </nav>
+</aside>
+{% endif %}
+<main class="panneau">
+  <div class="entete">
+    <div><h1>{{ cadre.titre }}</h1><p class="doux">{% block sous_titre %}{% endblock %}</p></div>
+    {% block actions %}{% endblock %}
+  </div>
+  {% include "commun/message.html" %}
+  {% block contenu %}{% endblock %}
+</main>
+{% block voile %}{% endblock %}
+</body>
+</html>

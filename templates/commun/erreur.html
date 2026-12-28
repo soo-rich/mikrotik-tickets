@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr">
+<head>
+{% include "commun/tete.html" %}
+  <title>Problème · Guichet WiFi</title>
+</head>
+<body>
+<main class="seul">
+  <div class="affiche"><h1>Un problème</h1></div>
+  <div class="entree"><div>
+    <p class="message erreur">{{ texte }}</p>
+    <div class="boutons"><button type="button" class="bouton plein" data-retour>Revenir</button><a class="bouton" href="/">Routeurs</a></div>
+  </div></div>
+</main>
+</body>
+</html>

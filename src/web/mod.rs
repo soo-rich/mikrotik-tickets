@@ -1,14 +1,23 @@
 //! Interface web : routes, sessions et protections.
 
 mod acces;
+mod accueil;
 mod comptes;
+mod connectes;
 mod forfaits;
+mod impression;
+mod journal;
+mod parametres;
 mod routeurs;
+mod texte;
 mod tickets;
 mod ventes;
 
+pub use texte::{debit, nb, octets};
+
 use crate::{
     base::{Base, Routeur},
+    preferences::Preferences,
     routeros,
 };
 use askama::Template;
@@ -28,7 +37,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-const DUREE_SESSION: Duration = Duration::from_secs(12 * 3600);
+/// Durée du cookie. La vraie limite est `Preferences::deconnexion`, contrôlée par le serveur.
+const DUREE_COOKIE: Duration = Duration::from_secs(30 * 24 * 3600);
 const COOKIE: &str = "tickets_session";
 
 /// État partagé par toutes les pages.
@@ -40,7 +50,8 @@ pub struct App {
 }
 
 struct Session {
-    fin: Instant,
+    /// `None` : pas de déconnexion automatique.
+    fin: Option<Instant>,
     /// Message affiché une seule fois sur la page suivante.
     message: Option<Message>,
 }
@@ -49,6 +60,17 @@ struct Session {
 pub struct Message {
     pub erreur: bool,
     pub texte: String,
+}
+
+impl Session {
+    fn valide(&self) -> bool {
+        self.fin.is_none_or(|fin| fin > Instant::now())
+    }
+
+    /// Repousse la déconnexion automatique.
+    fn prolonger(&mut self, minutes: u64) {
+        self.fin = (minutes > 0).then(|| Instant::now() + Duration::from_secs(minutes * 60));
+    }
 }
 
 impl App {
@@ -65,11 +87,12 @@ impl App {
         self.sessions.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn ouvrir_session(&self) -> String {
+    fn ouvrir_session(&self, minutes: u64) -> String {
         let jeton = format!("{:032x}{:032x}", rand::random::<u128>(), rand::random::<u128>());
+        let mut session = Session { fin: None, message: None };
+        session.prolonger(minutes);
         let mut sessions = self.sessions();
-        sessions.retain(|_, s| s.fin > Instant::now());
-        let session = Session { fin: Instant::now() + DUREE_SESSION, message: None };
+        sessions.retain(|_, s| s.valide());
         sessions.insert(jeton.clone(), session);
         jeton
     }
@@ -77,42 +100,46 @@ impl App {
 
 pub fn routes(app: Arc<App>) -> Router {
     let protegees = Router::new()
-        .route("/", get(routeurs::accueil))
+        .route("/", get(routeurs::liste))
         .route("/deconnexion", post(acces::deconnexion))
-        .route("/reglages", get(routeurs::reglages))
-        .route("/reglages/mot-de-passe", post(acces::changer_mot_de_passe))
-        .route("/reglages/telephone", post(routeurs::acces_telephone))
+        .route("/modeles", get(impression::modeles).post(impression::enregistrer_modele))
+        .route("/parametres", get(parametres::page).post(parametres::enregistrer))
+        .route("/parametres/telephone", post(parametres::acces_telephone))
+        .route("/parametres/sauvegarde.json", get(parametres::sauvegarder))
+        .route("/parametres/restaurer", post(parametres::restaurer))
         .route("/routeurs/nouveau", get(routeurs::nouveau).post(routeurs::enregistrer))
-        .route("/r/{r}/reglages", get(routeurs::modifier).post(routeurs::enregistrer))
-        .route("/r/{r}/tester", post(routeurs::tester))
+        .route("/r/{r}/modifier", get(routeurs::modifier).post(routeurs::enregistrer))
         .route("/r/{r}/supprimer", post(routeurs::supprimer))
-        .route("/r/{r}", get(routeurs::tableau_de_bord))
-        .route("/r/{r}/journal", get(routeurs::journal))
-        .route("/r/{r}/connectes", get(comptes::connectes))
-        .route("/r/{r}/connectes/deconnecter", post(comptes::deconnecter))
-        .route("/r/{r}/comptes", get(comptes::liste).post(comptes::agir))
-        .route("/r/{r}/comptes/nouveau", get(comptes::nouveau).post(comptes::ajouter))
-        .route("/r/{r}/comptes/{id}", get(comptes::fiche).post(comptes::modifier))
+        .route("/r/{r}/etat.json", get(routeurs::etat))
+        .route("/r/{r}", get(accueil::page))
+        .route("/r/{r}/plus", get(accueil::plus))
         .route("/r/{r}/generer", get(tickets::formulaire).post(tickets::generer))
+        .route("/r/{r}/tickets", get(comptes::liste).post(comptes::agir))
+        .route("/r/{r}/tickets/nouveau", get(comptes::nouveau).post(comptes::ajouter))
+        .route("/r/{r}/tickets/{id}", get(comptes::fiche).post(comptes::modifier))
         .route("/r/{r}/lots", get(tickets::lots))
         .route("/r/{r}/lots/supprimer", post(tickets::supprimer_lot))
-        .route("/r/{r}/imprimer", get(tickets::imprimer))
-        .route("/r/{r}/forfaits", get(forfaits::liste))
-        .route("/r/{r}/forfaits/moniteur", post(forfaits::installer_moniteur))
-        .route("/r/{r}/forfaits/nouveau", get(forfaits::nouveau).post(forfaits::enregistrer))
-        .route("/r/{r}/forfaits/{id}", get(forfaits::fiche).post(forfaits::enregistrer))
-        .route("/r/{r}/forfaits/{id}/relire", post(forfaits::relire))
-        .route("/r/{r}/forfaits/{id}/supprimer", post(forfaits::supprimer))
+        .route("/r/{r}/imprimer", get(impression::imprimer_lot).post(impression::imprimer_choix))
+        .route("/r/{r}/profils", get(forfaits::liste))
+        .route("/r/{r}/profils/moniteur", post(forfaits::installer_moniteur))
+        .route("/r/{r}/profils/nouveau", get(forfaits::nouveau).post(forfaits::enregistrer))
+        .route("/r/{r}/profils/{id}", get(forfaits::fiche).post(forfaits::enregistrer))
+        .route("/r/{r}/profils/{id}/relire", post(forfaits::relire))
+        .route("/r/{r}/profils/{id}/supprimer", post(forfaits::supprimer))
+        .route("/r/{r}/connectes", get(connectes::page))
+        .route("/r/{r}/connectes/deconnecter", post(connectes::deconnecter))
         .route("/r/{r}/ventes", get(ventes::page))
         .route("/r/{r}/ventes/synchroniser", post(ventes::synchroniser_page))
         .route("/r/{r}/ventes/export.csv", get(ventes::export))
+        .route("/r/{r}/journal", get(journal::page))
+        .route("/r/{r}/journal/export.csv", get(journal::export))
         .route_layer(middleware::from_fn_with_state(app.clone(), exiger_session));
 
     Router::new()
         .merge(protegees)
         .route("/installation", get(acces::installation).post(acces::installer))
         .route("/connexion", get(acces::connexion).post(acces::connecter))
-        .route("/static/{fichier}", get(fichier_statique))
+        .route("/static/{*fichier}", get(fichier_statique))
         .fallback(|| async { ErreurWeb::introuvable("Cette page n'existe pas.") })
         .layer(middleware::from_fn_with_state(app.clone(), proteger))
         .with_state(app)
@@ -143,12 +170,12 @@ async fn proteger(
     let refuser = |texte: &str| (StatusCode::FORBIDDEN, texte.to_string()).into_response();
     let telephone = app.base.acces_telephone().unwrap_or(false);
     if !client.ip().to_canonical().is_loopback() && !telephone {
-        return refuser("L'accès depuis un autre appareil est désactivé dans les réglages.");
+        return refuser("L'accès depuis un autre appareil est désactivé dans les paramètres.");
     }
     let hote = entete(requete.headers(), header::HOST.as_str());
     if !hote_autorise(hote) {
         // Empêche un site malveillant de se faire passer pour cette adresse.
-        return refuser("Ouvre cette page avec localhost ou une adresse IP.");
+        return refuser("Ouvrez cette page avec localhost ou une adresse IP.");
     }
     if requete.method() == Method::POST {
         let origine = entete(requete.headers(), "origin");
@@ -200,8 +227,11 @@ async fn exiger_session(
     mut requete: Request,
     suite: Next,
 ) -> Response {
+    let minutes = app.base.preferences().unwrap_or_default().deconnexion;
     let jeton = jeton_du_cookie(requete.headers()).filter(|j| {
-        app.sessions().get(j).is_some_and(|s| s.fin > Instant::now())
+        let mut sessions = app.sessions();
+        let session = sessions.get_mut(j).filter(|s| s.valide());
+        session.map(|s| s.prolonger(minutes)).is_some()
     });
     match jeton {
         Some(jeton) => {
@@ -217,6 +247,9 @@ async fn exiger_session(
 /// Ce dont chaque page a besoin : l'application, la session et le routeur de l'adresse.
 pub struct Contexte {
     pub app: Arc<App>,
+    pub preferences: Preferences,
+    /// Vrai sur un téléphone : pages du dossier `templates/mobile`.
+    mobile: bool,
     jeton: String,
     routeur: Option<Routeur>,
 }
@@ -238,8 +271,19 @@ impl FromRequestParts<Arc<App>> for Contexte {
                 Some(routeur.ok_or_else(|| ErreurWeb::introuvable("Ce routeur n'existe pas."))?)
             }
         };
-        Ok(Contexte { app: app.clone(), jeton, routeur })
+        Ok(Contexte {
+            app: app.clone(),
+            preferences: app.base.preferences()?,
+            mobile: est_mobile(&p.headers),
+            jeton,
+            routeur,
+        })
     }
+}
+
+/// Tous les navigateurs de téléphone, et la WebView de l'appli Android, l'écrivent.
+fn est_mobile(entetes: &HeaderMap) -> bool {
+    entete(entetes, header::USER_AGENT.as_str()).contains("Mobile")
 }
 
 impl Contexte {
@@ -247,16 +291,27 @@ impl Contexte {
         self.routeur.as_ref().ok_or_else(|| ErreurWeb::introuvable("Aucun routeur choisi."))
     }
 
-    /// Prépare le cadre commun (menu, titre, message).
-    fn cadre(&self, titre: &str, actif: &'static str) -> Result<Cadre, ErreurWeb> {
+    /// Prépare ce que toutes les pages affichent : menu, titre, message.
+    fn cadre(&self, titre: &str, actif: &'static str) -> Cadre {
         let message = self.app.sessions().get_mut(&self.jeton).and_then(|s| s.message.take());
-        Ok(Cadre {
+        Cadre {
             titre: titre.to_string(),
             actif,
-            routeurs: self.app.base.routeurs()?,
+            preferences: self.preferences.clone(),
             routeur: self.routeur.clone(),
+            mobile: self.mobile,
             message,
-        })
+        }
+    }
+
+    /// Note une action dans le journal du routeur. Un échec ici ne bloque pas l'action.
+    fn noter(&self, texte: String) {
+        if let Some(r) = &self.routeur {
+            let texte = format!("{texte} par {}", texte::majuscule(&self.preferences.utilisateur));
+            if let Err(e) = self.app.base.noter(r.id, &texte) {
+                eprintln!("Journal : {e:#}");
+            }
+        }
     }
 
     /// Redirige en affichant un message sur la page suivante.
@@ -279,17 +334,82 @@ impl Contexte {
 pub struct Cadre {
     pub titre: String,
     pub actif: &'static str,
-    pub routeurs: Vec<Routeur>,
+    pub preferences: Preferences,
+    /// `None` hors de la session d'un routeur.
     pub routeur: Option<Routeur>,
+    pub mobile: bool,
     pub message: Option<Message>,
+}
+
+// Raccourcis utilisés dans les modèles HTML.
+impl Cadre {
+    pub fn argent(&self, montant: impl std::fmt::Display) -> String {
+        texte::argent(montant, &self.preferences.monnaie)
+    }
+
+    pub fn icone(&self, nom: &str) -> String {
+        texte::icone(nom)
+    }
+
+    pub fn utilisateur(&self) -> String {
+        texte::majuscule(&self.preferences.utilisateur)
+    }
+
+    /// Adresse de la session ouverte : "/r/1".
+    pub fn session(&self) -> String {
+        self.routeur.as_ref().map_or(String::new(), |r| format!("/r/{}", r.id))
+    }
+
+    pub fn nom_routeur(&self) -> &str {
+        self.routeur.as_ref().map_or("", |r| &r.nom)
+    }
+}
+
+/// Une page a les mêmes données sur PC et sur téléphone, mais deux dessins.
+///
+/// `page!(PageX, "bureau/x.html", "mobile/x.html" { champ: Type })` crée la structure `PageX`
+/// et choisit le modèle HTML au moment de l'affichage.
+macro_rules! page {
+    ($nom:ident, $bureau:tt, $mobile:tt { $($(#[$note:meta])* $champ:ident: $genre:ty),* $(,)? }) => {
+        struct $nom {
+            cadre: Cadre,
+            $($(#[$note])* $champ: $genre,)*
+        }
+
+        impl DeuxDessins for $nom {
+            fn html(self) -> askama::Result<String> {
+                #[derive(Template)]
+                #[template(path = $bureau)]
+                #[allow(dead_code)] // un dessin peut ne pas tout afficher
+                struct Bureau { cadre: Cadre, $($champ: $genre,)* }
+
+                #[derive(Template)]
+                #[template(path = $mobile)]
+                #[allow(dead_code)]
+                struct Mobile { cadre: Cadre, $($champ: $genre,)* }
+
+                let $nom { cadre, $($champ,)* } = self;
+                if cadre.mobile {
+                    Mobile { cadre, $($champ,)* }.render()
+                } else {
+                    Bureau { cadre, $($champ,)* }.render()
+                }
+            }
+        }
+    };
+}
+use page;
+
+trait DeuxDessins {
+    fn html(self) -> askama::Result<String>;
 }
 
 // --- Réponses et erreurs ---
 
 type Page = Result<Response, ErreurWeb>;
 
-fn afficher(modele: impl Template) -> Page {
-    Ok(Html(modele.render()?).into_response())
+fn afficher(page: impl DeuxDessins) -> Page {
+    Ok(Html(page.html()?).into_response())
 }
 
 #[derive(Debug)]
@@ -331,7 +451,7 @@ impl From<askama::Error> for ErreurWeb {
 }
 
 #[derive(Template)]
-#[template(path = "erreur.html")]
+#[template(path = "commun/erreur.html")]
 struct PageErreur {
     texte: String,
 }
@@ -358,86 +478,35 @@ async fn jusqu_au_bout<T: Send + 'static>(
 
 // --- Fichiers intégrés au programme ---
 
-async fn fichier_statique(Path(fichier): Path<String>) -> Response {
-    let (genre, contenu): (&str, &'static [u8]) = match fichier.as_str() {
-        "style.css" => ("text/css", include_bytes!("../../static/style.css")),
-        "tickets.css" => ("text/css", include_bytes!("../../static/tickets.css")),
-        "app.js" => ("text/javascript", include_bytes!("../../static/app.js")),
-        "icone.svg" => ("image/svg+xml", include_bytes!("../../static/icone.svg")),
-        "app.webmanifest" => {
-            ("application/manifest+json", include_bytes!("../../static/app.webmanifest"))
+macro_rules! fichiers {
+    ($demande:expr, $($nom:literal => $genre:literal),* $(,)?) => {
+        match $demande {
+            $($nom => ($genre, &include_bytes!(concat!("../../static/", $nom))[..]),)*
+            _ => return StatusCode::NOT_FOUND.into_response(),
         }
-        _ => return StatusCode::NOT_FOUND.into_response(),
     };
+}
+
+async fn fichier_statique(Path(fichier): Path<String>) -> Response {
+    let (genre, contenu): (&str, &'static [u8]) = fichiers!(fichier.as_str(),
+        "commun.css" => "text/css",
+        "bureau.css" => "text/css",
+        "mobile.css" => "text/css",
+        "tickets.css" => "text/css",
+        "app.js" => "text/javascript",
+        "icone.svg" => "image/svg+xml",
+        "app.webmanifest" => "application/manifest+json",
+        "polices/inter.woff2" => "font/woff2",
+        "polices/bricolage.woff2" => "font/woff2",
+        "polices/plex-mono.woff2" => "font/woff2",
+        "polices/LICENCES.txt" => "text/plain; charset=utf-8",
+    );
     ([(header::CONTENT_TYPE, genre)], contenu).into_response()
-}
-
-// --- Mise en forme, utilisée dans les modèles HTML ---
-
-/// 12500, "Fcfa" → "12 500 Fcfa"
-pub fn argent(montant: impl std::borrow::Borrow<i64>, monnaie: &str) -> String {
-    let montant = *montant.borrow(); // accepte aussi bien `i64` que `&i64`
-    let chiffres = montant.unsigned_abs().to_string();
-    let mut texte = String::from(if montant < 0 { "-" } else { "" });
-    for (i, c) in chiffres.chars().enumerate() {
-        if i > 0 && (chiffres.len() - i) % 3 == 0 {
-            texte.push('\u{a0}'); // espace insécable
-        }
-        texte.push(c);
-    }
-    format!("{texte}\u{a0}{monnaie}").trim_end().to_string()
-}
-
-/// 1610612736 → "1.5 Go"
-pub fn octets(n: &u64) -> String {
-    let mut valeur = *n as f64;
-    let mut unite = "o";
-    for suivante in ["Ko", "Mo", "Go", "To"] {
-        if valeur < 1024.0 {
-            break;
-        }
-        valeur /= 1024.0;
-        unite = suivante;
-    }
-    let texte = format!("{valeur:.1}");
-    format!("{}\u{a0}{unite}", texte.trim_end_matches(".0"))
-}
-
-/// Limite de données saisie en deux champs : "1.5" et "go".
-fn lire_octets(valeur: &str, unite: &str) -> Result<u64, ErreurWeb> {
-    let valeur = valeur.trim().replace(',', ".");
-    if valeur.is_empty() {
-        return Ok(0);
-    }
-    let facteur = if unite == "go" { 1_073_741_824.0 } else { 1_048_576.0 };
-    match valeur.parse::<f64>() {
-        Ok(n) if (0.0..=100_000.0).contains(&n) => Ok((n * facteur) as u64),
-        _ => Err(ErreurWeb::saisie("Limite de données invalide.")),
-    }
-}
-
-/// Vérifie une durée facultative et la rend en minuscules.
-fn lire_duree(texte: &str, nom: &str) -> Result<String, ErreurWeb> {
-    let texte = texte.trim().to_lowercase();
-    if texte.is_empty() || crate::duree::secondes(&texte).is_some() {
-        return Ok(texte);
-    }
-    Err(ErreurWeb::saisie(format!("{nom} invalide : écris par exemple 1h, 1d ou 7d.")))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn mise_en_forme() {
-        assert_eq!(argent(1234567, "Fcfa"), "1\u{a0}234\u{a0}567\u{a0}Fcfa");
-        assert_eq!(argent(100, ""), "100");
-        assert_eq!(octets(&0), "0\u{a0}o");
-        assert_eq!(octets(&1_610_612_736), "1.5\u{a0}Go");
-        assert_eq!(lire_octets("1,5", "go").unwrap(), 1_610_612_736);
-        assert!(lire_octets("-1", "go").is_err());
-    }
 
     #[test]
     fn hotes() {
@@ -447,5 +516,15 @@ mod tests {
         for mauvais in ["", "exemple.com", "localhost.exemple.com:8090"] {
             assert!(!hote_autorise(mauvais), "{mauvais}");
         }
+    }
+
+    #[test]
+    fn deconnexion_automatique() {
+        let mut s = Session { fin: Some(Instant::now()), message: None };
+        assert!(!s.valide());
+        s.prolonger(15);
+        assert!(s.valide());
+        s.prolonger(0);
+        assert!(s.fin.is_none() && s.valide());
     }
 }
