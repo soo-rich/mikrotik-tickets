@@ -2,20 +2,22 @@
 <html lang="fr">
 <head>
 {% include "commun/tete.html" %}
-  <title>Connexion · Guichet WiFi</title>
+  <title>{% if jeton.is_empty() %}Connexion{% else %}Nouveau mot de passe{% endif %} · Guichet WiFi</title>
 </head>
 <body>
 <main class="seul">
   <div class="affiche"><h1>Guichet WiFi</h1><p>Créez, imprimez et suivez vos tickets hotspot MikroTik.</p></div>
   <div class="entree">
     <form method="post">
-      <h2>{% if installation %}Bienvenue{% else %}Connexion{% endif %}</h2>
+      <h2>{% if installation %}Bienvenue{% else if !jeton.is_empty() %}Nouveau mot de passe{% else %}Connexion{% endif %}</h2>
       {% if installation %}<p class="doux">Choisissez le nom et le mot de passe qui protégeront l'application.</p>{% endif %}
+      {% if !jeton.is_empty() %}<p class="doux">Vos routeurs, vos ventes et vos réglages sont conservés.</p><input type="hidden" name="jeton" value="{{ jeton }}">{% endif %}
       {% if let Some(e) = erreur %}<p class="message erreur" role="alert">{{ e }}</p>{% endif %}
       <label class="champ">Nom d’utilisateur<input name="utilisateur" value="{{ utilisateur }}" placeholder="admin" required autocomplete="username" autocapitalize="none"{% if utilisateur.is_empty() %} autofocus{% endif %}></label>
-      <label class="champ">Mot de passe{% if installation %} <small>8 caractères au minimum</small>{% endif %}<input type="password" name="mot_de_passe" required autocomplete="{% if installation %}new-password{% else %}current-password{% endif %}"{% if !utilisateur.is_empty() %} autofocus{% endif %}></label>
-      {% if installation %}<label class="champ">Encore une fois<input type="password" name="confirmation" required autocomplete="new-password"></label>{% endif %}
-      <button class="bouton plein haut">{% if installation %}Commencer{% else %}Se connecter{% endif %}</button>
+      <label class="champ">Mot de passe{% if installation || !jeton.is_empty() %} <small>8 caractères au minimum</small>{% endif %}<input type="password" name="mot_de_passe" required autocomplete="{% if installation || !jeton.is_empty() %}new-password{% else %}current-password{% endif %}"{% if !utilisateur.is_empty() %} autofocus{% endif %}></label>
+      {% if installation || !jeton.is_empty() %}<label class="champ">Encore une fois<input type="password" name="confirmation" required autocomplete="new-password"></label>{% endif %}
+      <button class="bouton plein haut">{% if installation %}Commencer{% else if !jeton.is_empty() %}Enregistrer{% else %}Se connecter{% endif %}</button>
+      {% if !installation && jeton.is_empty() %}<button type="button" class="bouton" data-oublie hidden>Mot de passe oublié ?</button>{% endif %}
     </form>
   </div>
 </main>

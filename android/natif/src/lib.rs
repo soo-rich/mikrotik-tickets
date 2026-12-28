@@ -4,7 +4,7 @@ use anyhow::Result;
 use jni::{
     JNIEnv,
     objects::{JClass, JString},
-    sys::jint,
+    sys::{jint, jstring},
 };
 use mikrotik_tickets::{base::Base, web};
 use std::{net::TcpListener, path::Path, sync::Mutex};
@@ -30,6 +30,16 @@ pub extern "system" fn Java_io_github_soorich_tickets_Principale_demarrer(
             0
         }
     }
+}
+
+/// `Principale.autoriserNouveauMotDePasse()` : appelée après le déverrouillage du téléphone.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_soorich_tickets_Principale_autoriserNouveauMotDePasse(
+    env: JNIEnv,
+    _: JClass,
+) -> jstring {
+    // En cas d'échec, Java reçoit `null` et l'exception de la machine Java.
+    env.new_string(web::autoriser_nouveau_mot_de_passe()).map_or(std::ptr::null_mut(), |t| t.into_raw())
 }
 
 fn demarrer(chemin: &Path) -> Result<u16> {

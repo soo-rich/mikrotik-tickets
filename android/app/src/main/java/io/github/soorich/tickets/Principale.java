@@ -2,6 +2,7 @@ package io.github.soorich.tickets;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Insets;
@@ -34,6 +35,7 @@ import java.net.URL;
 public class Principale extends Activity {
     private static final int ENREGISTRER = 1;
     private static final int CHOISIR = 2;
+    private static final int DEVERROUILLER = 3;
 
     static {
         System.loadLibrary("tickets_android");
@@ -41,6 +43,9 @@ public class Principale extends Activity {
 
     /** Écrit en Rust : android/natif/src/lib.rs. Renvoie le port du serveur. */
     private static native int demarrer(String base);
+
+    /** Écrit en Rust. Renvoie le jeton, valable 5 minutes, qui permet de changer le mot de passe. */
+    private static native String autoriserNouveauMotDePasse();
 
     private WebView page;
     private String adresse;
@@ -139,6 +144,12 @@ public class Principale extends Activity {
     @Override
     protected void onActivityResult(int code, int resultat, Intent donnees) {
         super.onActivityResult(code, resultat, donnees);
+        if (code == DEVERROUILLER) {
+            if (resultat == RESULT_OK && page != null) {
+                page.loadUrl(adresse + "/nouveau-mot-de-passe?jeton=" + autoriserNouveauMotDePasse());
+            }
+            return;
+        }
         if (code == CHOISIR) {
             rendreFichier(resultat == RESULT_OK && donnees != null ? donnees.getData() : null);
             return;
@@ -191,6 +202,21 @@ public class Principale extends Activity {
 
     /** Ce que les pages peuvent demander à l'appli (voir static/app.js). */
     private class Pont {
+        /** Vérifie que c'est bien le propriétaire du téléphone, puis propose un nouveau mot de passe. */
+        @JavascriptInterface
+        @SuppressWarnings("deprecation") // la méthode récente n'existe pas avant Android 11
+        public void motDePasseOublie() {
+            runOnUiThread(() -> {
+                Intent question = getSystemService(KeyguardManager.class).createConfirmDeviceCredentialIntent(
+                        getString(R.string.nom), "Confirmez que ce téléphone est à vous pour changer le mot de passe.");
+                if (question == null) {
+                    message("Ajoutez d'abord un code de verrouillage à ce téléphone.");
+                } else {
+                    ouvrir(question, DEVERROUILLER);
+                }
+            });
+        }
+
         /** Envoie le code au client par WhatsApp, SMS... */
         @JavascriptInterface
         public void partager(String texte) {

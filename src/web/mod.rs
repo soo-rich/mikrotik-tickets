@@ -13,6 +13,7 @@ mod texte;
 mod tickets;
 mod ventes;
 
+pub use acces::autoriser_nouveau_mot_de_passe;
 pub use texte::{debit, nb, octets};
 
 use crate::{
@@ -88,7 +89,7 @@ impl App {
     }
 
     fn ouvrir_session(&self, minutes: u64) -> String {
-        let jeton = format!("{:032x}{:032x}", rand::random::<u128>(), rand::random::<u128>());
+        let jeton = nouveau_jeton();
         let mut session = Session { fin: None, message: None };
         session.prolonger(minutes);
         let mut sessions = self.sessions();
@@ -96,6 +97,11 @@ impl App {
         sessions.insert(jeton.clone(), session);
         jeton
     }
+}
+
+/// Texte impossible à deviner.
+fn nouveau_jeton() -> String {
+    format!("{:032x}{:032x}", rand::random::<u128>(), rand::random::<u128>())
 }
 
 pub fn routes(app: Arc<App>) -> Router {
@@ -139,6 +145,7 @@ pub fn routes(app: Arc<App>) -> Router {
         .merge(protegees)
         .route("/installation", get(acces::installation).post(acces::installer))
         .route("/connexion", get(acces::connexion).post(acces::connecter))
+        .route("/nouveau-mot-de-passe", get(acces::oubli).post(acces::remplacer))
         .route("/static/{*fichier}", get(fichier_statique))
         .fallback(|| async { ErreurWeb::introuvable("Cette page n'existe pas.") })
         .layer(middleware::from_fn_with_state(app.clone(), proteger))

@@ -343,3 +343,11 @@ if (restaurer) {
     restaurer.submit();
   });
 }
+
+// --- Mot de passe oublié (appli Android) : le téléphone demande l'empreinte ou le code ---
+
+const oublie = $("[data-oublie]");
+if (oublie && window.AppAndroid?.motDePasseOublie) {
+  oublie.hidden = false;
+  oublie.addEventListener("click", () => AppAndroid.motDePasseOublie());
+}
