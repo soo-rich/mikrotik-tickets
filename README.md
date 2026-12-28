@@ -92,8 +92,8 @@ terminal ouvert dans le dossier du fichier.
 
 - **Linux :** `mikrotik-tickets mot-de-passe`
 - **Windows :** `.\mikrotik-tickets-windows-x86_64.exe mot-de-passe`
-- **Android :** dans les réglages du téléphone, effacez les données de l'application, puis restaurez
-  une sauvegarde. Sans sauvegarde, il faudra ajouter à nouveau vos routeurs.
+- **Android (version 0.3.0 ou plus) :** touchez « Mot de passe oublié ? » sur la page de connexion, puis
+  confirmez avec l'empreinte ou le code du téléphone. Vos données sont conservées.
 
 Le nom d'utilisateur est `admin`, sauf si vous en avez choisi un autre.
 
