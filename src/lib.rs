@@ -6,6 +6,7 @@
 pub mod base;
 pub mod codes;
 pub mod duree;
+pub mod hotspot;
 pub mod import;
 pub mod routeros;
 pub mod scripts;
